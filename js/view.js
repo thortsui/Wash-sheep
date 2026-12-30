@@ -1,12 +1,12 @@
 // 畫面主體：場景、鏡頭、把狀態畫出來、自動畫質。只讀狀態，不改規則。
 import * as T from 'three';
 import { loadList, loadSet, names, CORE } from './assets.js';
-import { buildShop } from './map.js';
+import { buildShop, Pump } from './map.js';
 import { WashSheep, Herd, portrait } from './view_sheep.js';
 import { Man, Tools } from './view_people.js';
 import { Fx } from './fx.js';
-import { MAN, TOOLS, K, KINDS } from './config.js';
-import { dirOf, pivotOf, clearWay, aimOf, nozzle, trace, ground, herdR, washScale, W } from './sim.js';
+import { MAN, TOOLS, K, KINDS, GEAR } from './config.js';
+import { dirOf, pivotOf, clearWay, aimOf, nozzle, trace, ground, herdR, washScale, W, handsOf, seekOf } from './sim.js';
 
 const { sin, cos, PI, min, max, hypot, exp } = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), V = new T.Vector3();
 /* 由低到高：像素比上限、陰影貼圖、粒子量 */
@@ -20,7 +20,7 @@ export class View {
     canvas.addEventListener('webglcontextlost', e => e.preventDefault()); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
   }
   async load(on) {
-    await loadList(); await loadSet([...CORE, ...names().filter(n => !CORE.includes(n))], on); this.shop = buildShop(this.scene); this.herd = new Herd(this.scene); this.tools = new Tools(this.scene); this.fx = new Fx(this.scene);
+    await loadList(); await loadSet([...CORE, ...names().filter(n => !CORE.includes(n))], on); this.shop = buildShop(this.scene); this.herd = new Herd(this.scene); this.pump = new Pump(this.scene); this.tools = new Tools(this.scene, this.pump.hose); this.fx = new Fx(this.scene);
     const m = navigator.deviceMemory || 4, c = navigator.hardwareConcurrency || 4; this.setLevel(m <= 2 || c <= 4 ? 1 : 2);
   }
   setLevel(i) { this.level = i = clamp(i, 0, 3); const L = LEVELS[i], S = this.sun.shadow; this.sun.castShadow = !!L.shadow; if (L.shadow && S.mapSize.x !== L.shadow) { S.mapSize.set(L.shadow, L.shadow); S.map?.dispose(); S.map = null; } if (this.fx) this.fx.k = L.fx; this.resize(); }
@@ -48,12 +48,16 @@ export class View {
     this.pulp(w?.st === W.MELT ? w : null, w?.st === W.MELT ? clamp(w.stT / 1.6) * (w.stT > 2.6 ? max(0, 1 - (w.stT - 2.6) / .8) : 1) : 0);
     this.herd.update(dt, S.herd, h => self ? this.blocked(h.x, h.z, herdR(h) * .92, herdR(h) * 2.35) : 1); for (const h of S.herd) { sh.push({ x: h.x, y: ground(h.x, h.z), z: h.z, rx: herdR(h) * 1.15, a: .42 }); if (h.kind === K.gold) glow.push({ x: h.x, y: 1.2, z: h.z, r: 1.7, c: '#ffd45a', a: .16 }); }
     // 工具：槍口跟著準心；噴的東西從畫面上的噴嘴連到規則算出來的命中點
-    const jets = new Map(); this.tools.update(dt, S.tools, this.men, t => { const n = nozzle(S, t); jets.set(t.id, n); return n.d; });
+    this.fx.eye(this.r);
+    const jets = new Map(), rings = [], hands = this.hands = self ? handsOf(S, me) : null, seek = this.seek = self ? seekOf(S, me) : null, near = this.near = hands?.a === 'pick' && hands.at ? hands.at : null; this.tools.update(dt, S.tools, this.men, t => { const n = nozzle(S, t); jets.set(t.id, n); return n.d; }, { near: near?.id, clock: this.t, eye: this.cam.position, fade: t => self ? min(1, this.blocked(t.x, t.z, .62, ground(t.x, t.z) + (t.y > .9 ? 2 : 1.6)) + .1) : 1, room: t => { const n = jets.get(t.id), h = trace(S, n.o, n.d, 3, { not: t.by, men: false }); return h.k && h.k !== 'floor' ? h.t + .5 : 9; } });
+    // 沒人拿的工具底下有光圈：三種顏色，現在要用的最大最亮
+    if (self) for (const t of S.tools) if (!t.by && !t.fly && t.kind !== 'mud') { const w = seek?.tool === t, q = .5 + .5 * sin(this.t * (w ? 5 : 2.6)); rings.push({ x: t.x, y: ground(t.x, t.z), z: t.z, r: w ? 1.28 + q * .16 : 1.05, c: GEAR.colors[t.kind], a: w ? .85 + q * .15 : near === t ? .9 : .6 }); }
+    if (near?.pile) rings.push({ x: near.x, y: 0, z: near.z, r: 2.1, c: '#ffc83c', a: .7 });
     for (const t of S.tools) {
-      if (!t.by && t.y < 2.5) sh.push({ x: t.x, y: ground(t.x, t.z), z: t.z, rx: t.kind === 'mud' ? .16 : .3, a: .4 }); if (!t.on) continue; const T0 = TOOLS[t.kind], n = jets.get(t.id) || nozzle(S, t), h = trace(S, n.o, n.d, T0.range, { not: t.by, fat: T0.fat }), o = this.tools.muzzle(t, V).clone();
-      if (!h.k) { h.x = o.x + n.d.x * T0.range * .8; h.y = o.y + n.d.y * T0.range * .8; h.z = o.z + n.d.z * T0.range * .8; } this.fx.jet(dt, t, o, h);
+      if (!t.by && t.y < 2.5) sh.push({ x: t.x, y: ground(t.x, t.z), z: t.z, rx: t.kind === 'mud' ? .26 : .5, a: .4 }); if (!t.on) continue; const T0 = TOOLS[t.kind], n = jets.get(t.id) || nozzle(S, t), h = trace(S, n.o, n.d, T0.range, { not: t.by, fat: T0.fat }), o = this.tools.muzzle(t, V).clone();
+      if (!h.k) { h.x = o.x + n.d.x * T0.range * .8; h.y = o.y + n.d.y * T0.range * .8; h.z = o.z + n.d.z * T0.range * .8; } this.fx.jet(dt, t, o, h, { own: !!self && t.by === me, r: this.tools.size(t) }); if (t.kind === 'dryer' && h.k === 'wash' && this.wash) this.wash.gust(h);
     }
-    this.aim = self ? aimOf(S, self) : null; this.fx.update(dt, sh, glow);
+    this.pump.update(dt, S.tools.some(t => t.kind === 'water' && t.on), this.fx); this.aim = self ? aimOf(S, self) : null; this.fx.update(dt, sh, glow, rings);
   }
   dropMan(id) { const o = this.men.get(id); if (o) { this.scene.remove(o.group); o.dispose(); this.men.delete(id); } }
   /** 融化的紙漿：一灘純色、邊緣平滑 */
@@ -71,6 +75,9 @@ export class View {
   render() { this.r.render(this.scene, this.cam); }
   /** 世界座標 → 螢幕像素；在鏡頭後面回傳 null */
   project(x, y, z) { V.set(x, y, z).project(this.cam); return V.z > 1 ? null : [(V.x * .5 + .5) * this.w, (-V.y * .5 + .5) * this.h]; }
+
+  /** 世界座標 → 鏡頭座標（x 右、y 上、z 負的是前面） */
+  local(x, y, z) { V.set(x, y, z).applyMatrix4(this.cam.matrixWorldInverse); return { x: V.x, y: V.y, z: V.z }; }
 
   /** 拍縮圖：圖鑑 12 種、4 個角色。畫完還原 */
   shoot(size = 200) {

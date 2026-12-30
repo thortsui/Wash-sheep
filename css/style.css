@@ -57,6 +57,9 @@ input{user-select:text;-webkit-user-select:text;touch-action:manipulation;width:
 #b2{right:calc(132px + var(--sr));bottom:calc(20px + var(--sb));width:78px;height:78px;background:#1d7288;box-shadow:inset 0 0 0 3px #bfe3ea,0 4px 0 #083240}#b2 i svg{width:26px;height:26px}#b2 b{font-size:16px}
 .act.dim{background:#5d7078!important;color:#e3eaec!important;box-shadow:inset 0 0 0 3px #93a4aa!important}
 #labels{position:absolute;inset:0;overflow:hidden}#labels div{position:absolute;left:0;top:0;white-space:nowrap;font-size:15px;line-height:1.2;font-weight:800;padding:2px 8px;border-radius:8px;background:rgba(11,65,82,.82)}
+/* 找工具的標示：--c 是工具顏色 */
+#marks{position:absolute;inset:0;overflow:hidden}.mk{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;white-space:nowrap;border-radius:18px;background:var(--c);color:#062430;font-weight:900;line-height:1.2;box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(6,36,48,.75)}.mk i{display:block;width:22px;height:22px}.mk i svg{display:block;width:100%;height:100%}.mk>svg{position:absolute;left:0;top:0;width:22px;height:22px;fill:var(--c);stroke:#062430;stroke-width:1.6;paint-order:stroke;stroke-linejoin:round;z-index:-1}
+.mk.chip{padding:4px;font-size:15px}.mk.chip.near{padding:5px 11px 5px 8px}.mk.main{padding:6px 13px 6px 9px;font-size:17px;box-shadow:0 0 0 3px #fff,0 0 0 6px #ffc83c,0 0 0 7.5px rgba(6,36,48,.8)}.mk.main i{width:27px;height:27px}.mk.main>svg{width:34px;height:34px;fill:#ffc83c}.mk.near{box-shadow:0 0 0 3px #fff,0 0 0 6px #ffc83c,0 0 0 7.5px rgba(6,36,48,.8)}
 #screenfx{position:absolute;inset:0;overflow:hidden}#screenfx svg{position:absolute;display:block;overflow:visible}
 body[data-at=game]>#tools{position:fixed;z-index:2;top:calc(8px + var(--st));right:calc(10px + var(--sr))}
 @media (orientation:portrait){body[data-at=game]>#tools{flex-direction:column}#tools #bfull{display:none}}
@@ -84,3 +87,4 @@ body[data-at=game]>#tools{position:fixed;z-index:2;top:calc(8px + var(--st));rig
 @media (orientation:landscape) and (max-width:700px){#home{grid-template-columns:minmax(0,1fr) minmax(280px,340px)}h1{font-size:44px}#home header p{font-size:14px;letter-spacing:.12em;margin-right:-.12em}}
 @media (orientation:landscape) and (max-height:430px){#lobby .qr{grid-template-columns:auto auto;align-items:center}#lobby #qr{width:118px;min-width:0}#lobby .codebox{flex-direction:column;gap:4px}#rcode{font-size:26px;letter-spacing:.03em}#bcopy{padding:6px 10px}}
 @media (hover:hover) and (pointer:fine){body:not(.touch) #stick{display:none}}
+@media (max-height:359px){.mk.main{padding:3px 10px 3px 7px;font-size:15px;line-height:1.15}.mk.main i{width:22px;height:22px}.mk.main>svg{width:24px;height:24px}}

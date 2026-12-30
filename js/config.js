@@ -1,5 +1,5 @@
 // 所有可調的數值都在這裡。距離公尺、時間秒（NET、MATCH 是毫秒）。規則說明見 docs/遊戲規格.md
-export const VERSION = '1';             // 連線版本：協定或規則改了就加一，兩邊不同會請玩家重新整理
+export const VERSION = '2';             // 連線版本：協定或規則改了就加一，兩邊不同會請玩家重新整理
 
 /** 店面：以原點為中心，洗羊台在正中間；大門在 +Z 那面牆，門外有一塊空地。尺寸要和 map_shop.glb 一致 */
 export const ROOM = { hx: 9.9, hz: 7.9, h: 5, wall: .5, gate: 3.75, gateH: 3.66, out: 8.4, ox: 9 };
@@ -12,20 +12,24 @@ export const HOMES = [   // 每種只有 1 把（使用者決定）
 ];
 /** 擠爆時工具被羊群推到門外的位置：[x, 離門多遠]，順序同 HOMES */
 export const OUTSIDE = [[-1.9, 4.4], [0, 5.4], [1.9, 4.4]];
-export const MUDPILE = { x: 5.4, z: -6.5, r: .95, reach: 2.6 };
+export const MUDPILE = { x: 5.4, z: -6.4, r: 1.25, reach: 3.1 };
+/** 工具和泥巴的大小、標示。world＝在場上的倍率、hand＝拿在手上、ball＝飛出去的泥巴球、pile＝泥巴堆；float＝沒人拿時離地多高飄著、bob＝上下浮動幅度 */
+export const GEAR = { world: 2.2, hand: 1.4, ball: 1.7, pile: 1.35, float: .8, bob: .07, colors: { water: '#1ea7ff', foam: '#ff5fae', dryer: '#ff9a1f', mud: '#a8703c' } };
 /** 擋人的方塊：[中心x, 中心z, 半寬, 半深, 高]，kind 是畫面要放什麼。牆在 sim.js 依 ROOM 產生 */
 export const BLOCKS = [
   ...HOMES.map(h => ({ x: h.x, z: h.z, hx: .42, hz: .42, h: 1, kind: 'stand', yaw: h.yaw })),
-  { x: -9.1, z: -4.6, hx: .55, hz: .6, h: 1.45, kind: 'washer', yaw: Math.PI / 2 },
-  { x: MUDPILE.x, z: MUDPILE.z, hx: .8, hz: .65, h: .55, kind: 'mud', yaw: 0 },
+  { x: -9.05, z: -4.2, hx: .75, hz: .8, h: 2.1, kind: 'pump', yaw: Math.PI / 2 }, { x: -9.05, z: -5.75, hx: .72, hz: .75, h: 1.55, kind: 'tank', yaw: Math.PI / 2 },   // 水槍站：大水泵＋大水桶
+  { x: MUDPILE.x, z: MUDPILE.z, hx: 1.05, hz: .85, h: .75, kind: 'mud', yaw: 0 },
   // 比較大的裝飾也擋人，才不會穿過去：[名稱, x, z, 半徑, 高]
-  ...[['map_selfwash', -7.7, -7.2, .45, 2.6], ['map_selfwash', 8.3, -7.2, .45, 2.6], ['map_kumquat', -9.35, 7.3, .4, 1.4], ['map_red_envelope', 9.3, 7.3, .42, .9], ['map_red_envelope', -9.35, 5.5, .42, .9], ['map_willow', 9.4, 2.6, .38, 1.4], ['map_willow', -9.4, 1.2, .38, 1.4], ['map_willow', -5.4, -7.4, .4, 1.4], ['map_kumquat', -5.6, 9.2, .4, 1.4], ['map_kumquat', 5.6, 9.2, .4, 1.4]].map(([name, x, z, r, h]) => ({ x, z, hx: r, hz: r, h, kind: 'deco', name, yaw: x < -8.5 ? Math.PI / 2 : x > 8.5 ? -Math.PI / 2 : 0 })),
+  ...[['map_selfwash', -8.35, -7.1, .6, 2.6], ['map_hosereel', -9.3, -7.25, .62, .8], ['map_selfwash', 8.3, -7.2, .45, 2.6], ['map_kumquat', -9.35, 7.3, .4, 1.4], ['map_red_envelope', 9.3, 7.3, .42, .9], ['map_red_envelope', -9.35, 5.5, .42, .9], ['map_willow', 9.4, 2.6, .38, 1.4], ['map_willow', -9.4, 1.2, .38, 1.4], ['map_willow', -5.4, -7.4, .4, 1.4], ['map_kumquat', -5.6, 9.2, .4, 1.4], ['map_kumquat', 5.6, 9.2, .4, 1.4]].map(([name, x, z, r, h]) => ({ x, z, hx: r, hz: r, h, kind: 'deco', name, yaw: x < -8.5 ? Math.PI / 2 : x > 8.5 ? -Math.PI / 2 : 0 })),
   { x: -1.95, z: -6.55, hx: .72, hz: 1.35, h: 4.3, kind: 'gantry' }, { x: 1.95, z: -6.55, hx: .72, hz: 1.35, h: 4.3, kind: 'gantry' },   // 後牆的龍門洗車機，兩隻腳擋人
 ];
 
+/** 噴的東西畫多粗（半徑，公尺）：只影響畫面，判定看 TOOLS 的 fat。own＝自己噴的水（從背後看會變小，所以畫粗一點）、clear＝自己噴的時候準心附近要多透明 */
+export const SPRAY = { water: .32, own: .42, wind: .75, clear: .34 };
 export const MAN = {
   r: .34, h: 1.55, speed: 4.3, shoulder: .42, eye: 1.5, cam: 3.3, pitch: [-1.05, .95],
-  reach: 2.3, steal: 3, stealBack: 1,        // 拿起、搶走的距離；剛被搶的人幾秒內不能搶回來
+  reach: 2.9, steal: 3, stealBack: 1,        // 拿起、搶走的距離；剛被搶的人幾秒內不能搶回來
   throw: 11, mud: 17, mudFade: 15, wetFade: 14, foamFade: 10,
   skins: ['mechanic', 'cleaner', 'clerk', 'lion'], names: ['修車技師', '清潔隊阿姨', '超商店員', '舞獅武師'],
 };

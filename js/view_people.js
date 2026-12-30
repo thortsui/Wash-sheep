@@ -2,7 +2,7 @@
 import * as T from 'three';
 import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import { get, info } from './assets.js';
-import { MAN, HOMES, BLOCKS } from './config.js';
+import { MAN, HOMES, GEAR } from './config.js';
 import { dirOf, ground, handOf } from './sim.js';
 import { DIRT } from './view_sheep.js';
 
@@ -39,23 +39,42 @@ export class Man {
 /* ---------- 工具 ---------- */
 const TOOLCOLOR = { water: '#ffc21f', foam: '#ff86b8', dryer: '#ff6aa8', mud: DIRT };
 function toolMesh(kind) {
-  const A = get(kind === 'mud' ? 'mudball' : 'tool_' + kind); if (A) { const r = A.root.clone(); r.traverse(o => { if (o.isMesh) o.castShadow = true; }); return r; } const g = new T.Group(), m = c => new T.MeshStandardMaterial({ color: c, roughness: .5 }), add = (geo, c, x, y, z, rx = 0) => { const o = new T.Mesh(geo, m(c)); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); };
+  const A = get(kind === 'mud' ? 'mudball' : 'tool_' + kind); if (A) { const r = A.root.clone(); r.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } }); return r; } const g = new T.Group(), m = c => new T.MeshStandardMaterial({ color: c, roughness: .5 }), add = (geo, c, x, y, z, rx = 0) => { const o = new T.Mesh(geo, m(c)); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); };
   if (kind === 'mud') { add(new T.IcosahedronGeometry(.13, 2), DIRT, 0, 0, 0); return g; } add(new T.CylinderGeometry(.035, .04, .2, 10), '#3a3a40', 0, 0, 0); const c = TOOLCOLOR[kind]; if (kind === 'water') { add(new T.CylinderGeometry(.05, .05, .3, 12), c, 0, .13, .1, PI / 2); add(new T.CylinderGeometry(.02, .02, .5, 10), '#555b66', 0, .13, .5, PI / 2); } else if (kind === 'foam') { add(new T.CylinderGeometry(.15, .1, .4, 16), c, 0, .18, .3, PI / 2); add(new T.SphereGeometry(.13, 14, 10), '#8fd4ff', 0, .36, .02); } else { add(new T.CylinderGeometry(.12, .16, .4, 16), c, 0, .28, .22, PI / 2); } return g;
 }
 export const muzzleOf = k => info('tool_' + k)?.muzzle || { water: [0, .13, .75], foam: [0, .18, .54], dryer: [0, .29, .41] }[k];
+/** 模型的底和前後中心（原點在握把）：飄著時才不會陷進架子或地板，轉的時候繞著自己的中心 */
+const shapeOf = k => { const I = info('tool_' + k); return { low: I?.min?.[1] ?? { water: -.1, foam: -.11, dryer: -.18 }[k] ?? -.13, mid: I?.min ? (I.min[2] + I.max[2]) / 2 : k === 'mud' ? 0 : .25 }; };
 const hoseOf = () => info('tool_water')?.hose || [0, -.1, -.06];
 export class Tools {
-  constructor(scene) { this.scene = scene; this.m = new Map(); this.hoses = [0].map(i => { const b = BLOCKS.find(b => b.kind === 'washer'), h = info('washer_machine')?.hose || [.1, 1, -.4], c = cos(b.yaw), s = sin(b.yaw); return new Hose(scene, new T.Vector3(b.x + h[0] * c + h[2] * s, h[1], b.z - h[0] * s + h[2] * c), i); }); }
-  /** aim(t)＝拿在手上時槍口要指的方向 */
-  update(dt, tools, men, aim) {
+  /** from＝水管從大水泵的哪裡接出來 */
+  constructor(scene, from) { this.scene = scene; this.m = new Map(); this.hoses = [new Hose(scene, from.clone(), 0)]; }
+  /** aim(t)＝拿在手上時槍口要指的方向，room(t)＝槍口前面還有多少空間；near＝準心對到、可以拿的那把的 id，fade(t)＝擋在鏡頭前要多透明 */
+  update(dt, tools, men, aim, { room = () => 9, near = 0, clock = performance.now() / 1000, eye = V1.set(0, 0, 0).clone(), fade = () => 1 } = {}) {
     const seen = new Set(); for (const t of tools) {
-      seen.add(t.id); let o = this.m.get(t.id); if (!o) { o = { g: toolMesh(t.kind), kind: t.kind, q: new T.Quaternion(), k: 1 }; this.scene.add(o.g); this.m.set(t.id, o); } const g = o.g, m = t.by && men.get(t.by); o.held = !!m;
-      if (m) { m.hand(g.position); const d = aim(t); V1.set(d.x, d.y, d.z); if (t.kind === 'mud') g.position.addScaledVector(V1, .06); M4.lookAt(V1, V2.set(0, 0, 0), UP); Q.setFromRotationMatrix(M4); o.q.slerp(Q, 1 - exp(-24 * dt)); if (t.on) g.position.addScaledVector(V1, sin(performance.now() / 14) * .006); }
-      else { const h = HOMES[t.id - 1], rack = h && hypot(t.x - h.x, t.z - h.z) < .1 && abs(t.y - h.y) < .15; g.position.set(t.x, t.y + (rack ? 0 : t.kind === 'mud' ? 0 : -.02), t.z); const d = dirOf(t.yaw, t.pitch); V1.set(d.x, d.y, d.z); M4.lookAt(V1, V2.set(0, 0, 0), UP); Q.setFromRotationMatrix(M4); if (!rack && t.kind !== 'mud' && t.y < ground(t.x, t.z) + .3 && !t.on) Q.multiply(new T.Quaternion().setFromAxisAngle(V2.set(0, 0, 1), 1.35)); o.q.slerp(Q, 1 - exp(-(t.on ? 26 : 12) * dt)); if (!t.on && !rack && t.fly) o.q.multiply(Q.setFromAxisAngle(V2.set(1, 0, 0), dt * 9)); }
-      g.quaternion.copy(o.q); g.updateMatrixWorld(); if (t.kind === 'water') { const h = this.hoses[t.id - 1]; if (h) h.update(dt, V1.set(...hoseOf()).applyMatrix4(g.matrixWorld), t.on, !t.by); }
+      seen.add(t.id); const mud = t.kind === 'mud'; let o = this.m.get(t.id); if (!o) { o = { g: toolMesh(t.kind), kind: t.kind, q: new T.Quaternion(), p: new T.Vector3(), s: 0, up: 0, hot: 0, mats: [], ...shapeOf(t.kind) }; o.g.traverse(m => { if (m.isMesh && m.material.emissive) o.mats.push(m.material); }); this.scene.add(o.g); this.m.set(t.id, o); }
+      const g = o.g, m = t.by && men.get(t.by), was = o.held; o.held = !!m; const want = m ? GEAR.hand : mud ? GEAR.ball : GEAR.world; o.s = o.s ? o.s + (want - o.s) * (1 - exp(-12 * dt)) : want; const hot = !m && t.id === near ? 1 : 0; o.hot += (hot - o.hot) * (1 - exp(-12 * dt)); const S = o.s * (1 + o.hot * (.1 + .04 * sin(clock * 7)));
+      if (m) {
+        m.hand(g.position); const d = aim(t); V1.set(d.x, d.y, d.z); if (mud) g.position.addScaledVector(V1, .1); M4.lookAt(V1, V2.set(0, 0, 0), UP); Q.setFromRotationMatrix(M4); o.q.slerp(Q, 1 - exp(-24 * dt)); if (t.on) g.position.addScaledVector(V1, sin(performance.now() / 14) * .006);
+        if (!mud) g.position.addScaledVector(V1, -clamp(muzzleOf(t.kind)[2] * S + .12 - room(t), 0, .4));   // 貼近羊時把槍往回收，槍口才不會插進羊身體
+        o.up = 0;
+      } else {
+        const h = HOMES[t.id - 1], rack = h && hypot(t.x - h.x, t.z - h.z) < .1 && abs(t.y - h.y) < .15, G = ground(t.x, t.z), low = -o.low * GEAR.world * 1.12, rest = !mud && !t.on && !t.fly && (rack || t.y < G + .3), d = dirOf(t.yaw, t.pitch), bob = sin(clock * 2.6 + t.id * 2) * GEAR.bob; if (was || t.fly) o.up = min(o.up, .1);
+        // 沒人拿：在架上或離地飄著，側面朝著看的人慢慢擺動，遠遠就看得出是哪一種。開著亂噴的保持真正的方向，只墊高不陷進地板
+        const up = rest ? (rack ? 1.14 + low - t.y : max(low + .12, GEAR.float) - .14 - (t.y - G - .14)) + bob : mud ? 0 : t.y < G + low + .05 ? G + low + .05 - t.y : 0; o.up += (up - o.up) * (1 - exp(-(rest ? 9 : 20) * dt));
+        if (rest) { const a = Math.atan2(eye.x - t.x, eye.z - t.z) + PI / 2 + sin(clock * .9 + t.id) * .4; V1.set(sin(a), .12, cos(a)).normalize(); } else V1.set(d.x, d.y, d.z);
+        M4.lookAt(V1, V2.set(0, 0, 0), UP); Q.setFromRotationMatrix(M4); o.q.slerp(Q, 1 - exp(-(t.on ? 26 : 8) * dt)); if (!t.on && t.fly) o.q.multiply(Q.setFromAxisAngle(V2.set(1, 0, 0), dt * 9));
+        o.back = (o.back || 0) + ((rest ? o.mid * S : 0) - (o.back || 0)) * (1 - exp(-9 * dt)); g.position.set(t.x, t.y + o.up, t.z).addScaledVector(V1.set(0, 0, 1).applyQuaternion(o.q), -o.back);
+      }
+      for (const k of o.mats) { k.emissive.set('#ffffff'); k.emissiveIntensity = o.hot * .16; const a = m ? 1 : fade(t); o.a = (o.a ?? 1) + (a - (o.a ?? 1)) * (1 - exp(-12 * dt)); const see = o.a < .98; if (k.transparent !== see) { k.transparent = see; k.needsUpdate = true; } k.opacity = o.a; k.depthWrite = o.a > .5; }
+      g.scale.setScalar(S); g.quaternion.copy(o.q); g.updateMatrixWorld(); if (t.kind === 'water') { const h = this.hoses[t.id - 1]; if (h) h.update(dt, V1.set(...hoseOf()).applyMatrix4(g.matrixWorld), t.on, !t.by); }
     }
-    for (const [k, o] of this.m) if (!seen.has(k)) { this.scene.remove(o.g); this.m.delete(k); }
+    for (const [k, o] of this.m) if (!seen.has(k)) { this.scene.remove(o.g); for (const m of o.mats) m.dispose(); this.m.delete(k); }
   }
+  /** 現在畫多大（1＝模型原本大小） */
+  size(t) { return this.m.get(t.id)?.s || 1; }
+  /** 工具上緣的世界高度：標示放在這上面 */
+  top(t) { const o = this.m.get(t.id), I = info('tool_' + t.kind); return (o ? o.g.position.y : t.y + .6) + (I?.max?.[1] ?? .35) * (o?.s || GEAR.world) + .12; }
   /** 噴嘴的世界位置 */
   muzzle(t, v) { const o = this.m.get(t.id); return o && t.kind !== 'mud' ? v.set(...muzzleOf(t.kind)).applyMatrix4(o.g.matrixWorld) : v.set(t.x, t.y, t.z); }
 }
@@ -73,6 +92,6 @@ class Hose {
     for (let r = 0; r < 5; r++) { P[0].copy(this.a); P[n].copy(end); for (let i = 0; i < n; i++) { V1.subVectors(P[i + 1], P[i]); const d = V1.length() || .001, k = (d - L) / d * .5; if (i) P[i].addScaledVector(V1, k); if (i < n - 1) P[i + 1].addScaledVector(V1, -k); } for (let i = 1; i < n; i++) { const f = ground(P[i].x, P[i].z) + .035; if (P[i].y < f) { P[i].y = f; O[i].x += (P[i].x - O[i].x) * .5; O[i].z += (P[i].z - O[i].z) * .5; } } } P[0].copy(this.a); P[n].copy(end);
     // 畫之前先把折角抹平，甩動時才像軟管
     const Q = this.q ||= P.map(() => new T.Vector3()); P.forEach((v, i) => Q[i].copy(v)); for (let r = 0; r < 3; r++) for (let i = 1; i < n; i++) Q[i].multiplyScalar(2).add(Q[i - 1]).add(Q[i + 1]).multiplyScalar(.25);
-    const A = this.pos.array, N = this.nor.array, R = .028; for (let i = 0; i <= n; i++) { V1.subVectors(Q[min(n, i + 1)], Q[max(0, i - 1)]).normalize(); V2.set(-V1.z, 0, V1.x); if (V2.lengthSq() < .001) V2.set(1, 0, 0); V2.normalize(); const bx = V1.y * V2.z - V1.z * V2.y, by = V1.z * V2.x - V1.x * V2.z, bz = V1.x * V2.y - V1.y * V2.x; for (let k = 0; k < SIDE; k++) { const a = k / SIDE * 2 * PI, c = cos(a), s = sin(a), j = (i * SIDE + k) * 3, x = V2.x * c + bx * s, y = V2.y * c + by * s, z = V2.z * c + bz * s; N[j] = x; N[j + 1] = y; N[j + 2] = z; A[j] = Q[i].x + x * R; A[j + 1] = Q[i].y + y * R; A[j + 2] = Q[i].z + z * R; } } this.pos.needsUpdate = this.nor.needsUpdate = true;
+    const A = this.pos.array, N = this.nor.array, R = .036; for (let i = 0; i <= n; i++) { V1.subVectors(Q[min(n, i + 1)], Q[max(0, i - 1)]).normalize(); V2.set(-V1.z, 0, V1.x); if (V2.lengthSq() < .001) V2.set(1, 0, 0); V2.normalize(); const bx = V1.y * V2.z - V1.z * V2.y, by = V1.z * V2.x - V1.x * V2.z, bz = V1.x * V2.y - V1.y * V2.x; for (let k = 0; k < SIDE; k++) { const a = k / SIDE * 2 * PI, c = cos(a), s = sin(a), j = (i * SIDE + k) * 3, x = V2.x * c + bx * s, y = V2.y * c + by * s, z = V2.z * c + bz * s; N[j] = x; N[j + 1] = y; N[j + 2] = z; A[j] = Q[i].x + x * R; A[j + 1] = Q[i].y + y * R; A[j + 2] = Q[i].z + z * R; } } this.pos.needsUpdate = this.nor.needsUpdate = true;
   }
 }

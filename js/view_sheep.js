@@ -38,9 +38,9 @@ function parts(name) { const A = get(name); if (!A) return spareGeo(); const o =
 function soak(m, U, mode) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uZ[${N}];uniform float uPuff;varying vec3 vZ;varying vec3 vP;const vec3 ZP[${N}]=vec3[${N}](${ZONES.map(V).join(',')});`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uZ[${N}];uniform float uPuff;uniform vec4 uGust;uniform float uT;varying vec3 vZ;varying vec3 vP;const vec3 ZP[${N}]=vec3[${N}](${ZONES.map(V).join(',')});`)
       .replace('#include <begin_vertex>', `vec3 transformed=vec3(position);vP=position;{vec3 a=vec3(0.);float w=0.;for(int i=0;i<${N};i++){vec3 d=position-ZP[i];float k=exp(-dot(d,d)*6.5)+1e-5;a+=uZ[i]*k;w+=k;}vZ=a/w;}
-      float fat=uPuff${mode === 'wool' ? '-vZ.z*.05' : '*.55'};${mode === 'skin' ? '' : `transformed+=(position-vec3(0.,1.17,-.42))*fat*${WOOLY};`}`);
+      float fat=uPuff${mode === 'wool' ? '-vZ.z*.05' : '*.55'};${mode === 'skin' ? '' : `transformed+=(position-vec3(0.,1.17,-.42))*fat*${WOOLY};`}${mode === 'skin' ? '' : 'if(uGust.w>.01){vec3 d=position-uGust.xyz;float g=uGust.w*exp(-dot(d,d)*2.2);transformed+=normal*g*(.075*sin(uT*30.+position.y*13.+position.z*10.+position.x*6.)-.06);}'}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vZ;varying vec3 vP;uniform float uKind;uniform float uShine;${COAT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${mode === 'wool' ? 'diffuseColor.rgb*=coat(uKind,vP);' : ''}
       diffuseColor.rgb*=1.-.3*vZ.z*(1.-vZ.x);diffuseColor.rgb=mix(diffuseColor.rgb,${srgb(DIRT)}*(.82+.22*smoothstep(.4,1.9,vP.y)),smoothstep(.12,.8,vZ.x)*${mode === 'wool' ? '1.' : '.88'});diffuseColor.rgb=mix(diffuseColor.rgb,${srgb('#fdf4ff')},smoothstep(.1,.85,vZ.y)*.8);`)
@@ -51,7 +51,7 @@ function soak(m, U, mode) {
 export class WashSheep {
   constructor(kind) {
     this.kind = kind; this.group = new T.Group(); this.pose = new T.Group(); this.group.add(this.pose); this.bare = false; this.t = 0; this.mix = Array.from({ length: N }, () => new T.Vector3(1, 0, 0)); this.puff = 0;
-    this.U = { uZ: { value: this.mix }, uPuff: { value: 0 }, uKind: { value: kind }, uShine: { value: 0 } }; this.mats = []; this.build(); this.s = kind === K.mini ? .42 : 1; this.bubbles();
+    this.U = { uZ: { value: this.mix }, uPuff: { value: 0 }, uKind: { value: kind }, uShine: { value: 0 }, uGust: { value: new T.Vector4() }, uT: { value: 0 } }; this.mats = []; this.build(); this.s = kind === K.mini ? .42 : 1; this.bubbles();
   }
   mat(mode, src) { const m = soak(new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, normalMap: mode === 'wool' ? src?.normalMap || null : null, side: mode === 'costume' ? T.DoubleSide : T.FrontSide, transparent: true }), this.U, mode); if (src?.map) m.map = src.map; this.mats.push(m); return m; }
   build() {
@@ -68,8 +68,10 @@ export class WashSheep {
   }
   /** 露出真面目：羊毛沒了，換成穿咖啡色衣服的人 */
   strip() { this.bare = true; this.body.visible = false; this.foam.visible = false; const A = get('fake_person'); this.B = {}; if (A) { const r = SK.clone(A.root); r.traverse(o => { if (o.isBone) this.B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); this.mats.push(o.material); } }); this.pose.add(r); this.man = r; } else { const m = new T.Mesh(paint(ball(.32, .8, .28, 0, .82, 0), '#7a4a28'), new T.MeshStandardMaterial({ vertexColors: true })); this.pose.add(m); this.man = m; } }
+  /** 吹風機吹到這一點：附近的羊毛會被吹得抖動 */
+  gust(h) { this.group.updateMatrixWorld(); const p = this.pose.worldToLocal(new T.Vector3(h.x, h.y, h.z)); this.U.uGust.value.set(p.x, p.y, p.z, 1); }
   update(dt, w, fade = 1) {
-    this.t += dt; const t = this.t, B = this.B, g = this.group, G = ground(w.x, w.z); g.position.set(w.x, G + w.y, w.z); g.rotation.y = w.yaw; if (w.bare && !this.bare) this.strip(); let dry = 0, any = 0;
+    this.U.uGust.value.w *= exp(-9 * dt); this.U.uT.value = this.t % 60; this.t += dt; const t = this.t, B = this.B, g = this.group, G = ground(w.x, w.z); g.position.set(w.x, G + w.y, w.z); g.rotation.y = w.yaw; if (w.bare && !this.bare) this.strip(); let dry = 0, any = 0;
     for (let i = 0; i < N; i++) { const l = lookOf(w.v[i]), k = 1 - exp(-10 * dt), q = this.mix[i]; let d = l.dirt, a = l.wet; if (this.kind === K.paper) { const p = stepOf(w).p; d = 1 - p; a = clamp(p * 4); } q.x += (d - q.x) * k; q.y += (l.foam - q.y) * k; q.z += (a - q.z) * k; dry += clamp(w.v[i] - 3) / N; any += q.y; }
     const cheer = w.st === W.CHEER ? clamp(w.stT * 2.4) : 0, full = this.kind === K.candy ? .52 : .13; this.puff += ((dry * full * (.55 + .45 * cheer)) + (cheer ? .05 * sin(w.stT * 16) * exp(-w.stT * 2.5) : 0) - this.puff) * (1 - exp(-8 * dt)); this.U.uPuff.value = this.puff; this.U.uShine.value = sin(t * 3);
     for (const m of this.mats) { m.opacity = fade; m.transparent = fade < .98; }

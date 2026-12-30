@@ -7,7 +7,7 @@ const BASE = new URL('../assets/models/', import.meta.url), got = new Map(); let
 const make = () => { if (loader) return loader; const d = new DRACOLoader(); d.setDecoderPath(new URL('../vendor/three/draco/', import.meta.url).href); d.setWorkerLimit(2); loader = new GLTFLoader(); loader.setDRACOLoader(d); return loader; };
 const limit = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('逾時')), ms))]);
 /** 開場一定要有的；其他裝飾等畫面出來再慢慢載 */
-export const CORE = ['sheep', 'sheep_lite', 'sheep_paper', 'lion_costume', 'fake_person', 'tool_water', 'tool_foam', 'tool_dryer', 'washer_machine', 'mudball', 'mud_pile', 'player_mechanic', 'player_cleaner', 'player_clerk', 'player_lion', 'map_shop', 'map_platform', 'map_stand'];
+export const CORE = ['sheep', 'sheep_lite', 'sheep_paper', 'lion_costume', 'fake_person', 'tool_water', 'tool_foam', 'tool_dryer', 'map_water_pump', 'map_water_tank', 'mudball', 'mud_pile', 'player_mechanic', 'player_cleaner', 'player_clerk', 'player_lion', 'map_shop', 'map_platform', 'map_stand'];
 export async function loadList() { try { const r = await limit(fetch(new URL('manifest.json', BASE), { cache: 'no-cache' }), 15000); if (r.ok) list = await r.json(); } catch { } return list; }
 export const info = n => list[n] || null, names = () => Object.keys(list), get = n => got.get(n) || null;
 async function one(n) {

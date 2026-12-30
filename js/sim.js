@@ -1,6 +1,6 @@
 // 遊戲規則：不碰畫面、不碰網路，可以直接用 node 測。房主跑 Sim，其他人收快照。
 // 座標：公尺，y 往上，大門在 +Z；yaw＝0 面向 +Z，往左轉為正；前方是 (sin yaw, cos yaw)。
-import { ROOM, PAD, HOMES, OUTSIDE, MUDPILE, BLOCKS, MAN, TOOLS, WASH, ZONES, SHAPE, KINDS, K, NEWBOOST, HERD } from './config.js';
+import { ROOM, PAD, GEAR, HOMES, OUTSIDE, MUDPILE, BLOCKS, MAN, TOOLS, WASH, ZONES, SHAPE, KINDS, K, NEWBOOST, HERD } from './config.js';
 
 export const DT = 1 / 30;
 const { sin, cos, PI, min, max, abs, atan2, hypot, floor, exp, sign, sqrt } = Math;
@@ -104,7 +104,7 @@ function ring(p, x, z, r, k) { const dx = p.x - x, dz = p.z - z, d = hypot(dx, d
 /** 右手兩顆按鈕現在是什麼。a：'pick' 拿起、'steal' 搶走、'use' 使用；ok＝按了會有效果 */
 export function handsOf(S, id) {
   const p = S.ps.find(p => p.id === id); if (!p) return { a: 'pick', ok: false, drop: false }; const t = S.tools.find(t => t.by === id); if (t) return { a: 'use', ok: true, drop: true, tool: t.kind, on: t.on };
-  const v = victim(S, p); if (v) return { a: 'steal', ok: true, drop: false, who: v.id }; const g = nearest(S, p); return { a: 'pick', ok: !!g, drop: false, tool: g && (g.kind || 'mud'), at: g || null };
+  const { v, g } = target(S, p); if (v) return { a: 'steal', ok: true, drop: false, who: v.id, tool: armed(S, v).kind }; return { a: 'pick', ok: !!g, drop: false, tool: g && (g.kind || 'mud'), at: g || null };
 }
 const armed = (S, q) => S.tools.find(t => t.by === q.id);
 /** 瞄準的、拿著東西的玩家（3 公尺內） */
@@ -112,10 +112,24 @@ function victim(S, p) {
   const ok = q => q && q.id !== p.id && hypot(q.x - p.x, q.z - p.z) <= MAN.steal && armed(S, q) && !(p.lock > 0 && p.lockBy === q.id), h = trace(S, pivotOf(p), dirOf(p.yaw, p.pitch), MAN.steal + 1.5, { not: p.id, fat: .22 });
   return h.k === 'man' && ok(h.r) ? h.r : null;
 }
-/** 最適合拿的東西：近的、在前面的優先 */
+/** 空手時第一顆按鈕的對象：v＝要搶的人，g＝要拿的東西。地上的東西比人更近、更靠近準心時，拿東西優先，不會誤搶 */
+function target(S, p) { const v = victim(S, p), g = nearest(S, p); if (v && g && !g.pile) { const q = off(p, g.x, seat(g), g.z), r = off(p, v.x, v.y + 1, v.z); if (q.a < r.a && q.d < r.d) return { v: null, g }; } return { v, g }; }
+/** 沒人拿的東西畫面上大概在多高（放大、飄著以後的中心） */
+export const seat = t => t.pile ? .6 : t.y > .9 ? t.y + .35 : t.y + GEAR.float - .1;
+/** 某一點離準心的角度 a（弧度）和離人的水平距離 d */
+function off(p, x, y, z) { const o = pivotOf(p), f = dirOf(p.yaw, p.pitch), dx = x - o.x, dy = y - o.y, dz = z - o.z, l = hypot(dx, dy, dz) || 1; return { a: Math.acos(clamp((dx * f.x + dy * f.y + dz * f.z) / l, -1, 1)), d: hypot(x - p.x, z - p.z) }; }
+/** 最適合拿的東西：伸手範圍內，最接近準心的；差不多時選近的 */
 function nearest(S, p) {
-  let b = null, m = 1e9; const s = sin(p.yaw), c = cos(p.yaw), at = (x, z, far, r) => { const dx = x - p.x, dz = z - p.z, d = hypot(dx, dz); if (d > far) return; const v = d * (1.5 - .7 * (d > .3 ? (dx * s + dz * c) / d : 1)); if (v < m) { m = v; b = r; } };
-  for (const t of S.tools) if (!t.by && !t.fly && t.kind !== 'mud') at(t.x, t.z, MAN.reach, t); at(MUDPILE.x, MUDPILE.z, MUDPILE.reach, { ...MUDPILE, y: .8, pile: true }); return b;
+  let b = null, m = 1e9; const at = (r, far) => { const q = off(p, r.x, seat(r), r.z); if (q.d > far) return; const v = q.a + q.d * .06; if (v < m) { m = v; b = r; } };
+  for (const t of S.tools) if (!t.by && !t.fly && t.kind !== 'mud') at(t, MAN.reach); at({ ...MUDPILE, y: .8, pile: true }, MUDPILE.reach); return b;
+}
+/** 箭頭要指的東西，每個人依自己的狀況各算各的。回傳 { tool, by }＝去拿這把（by＝在誰手上）、{ sheep }＝工具對了，去洗羊、null＝不指 */
+export function seekOf(S, id) {
+  const p = S.ps.find(p => p.id === id); if (!p) return null; const mine = S.tools.find(t => t.by === id);
+  if (S.over) {   // 擠爆：最近的、能趕羊的工具；手上已經有東西就不指。先找沒人拿的，都被拿走才指別人手上的
+    if (mine) return null; let b = null, m = 1e9; for (const t of S.tools) { if (t.kind === 'mud') continue; const q = t.by && S.ps.find(q => q.id === t.by) || t, d = hypot(q.x - p.x, q.z - p.z) + (t.by ? 100 : 0); if (d < m) { m = d; b = t; } } return b && { tool: b, by: b.by };
+  }
+  const w = S.w; if (!w || w.st === W.CHEER || w.st === W.MELT) return null; const need = needOf(w); if (mine?.kind === need) return { sheep: w }; const t = S.tools.find(t => t.kind === need); return t ? { tool: t, by: t.by } : null;
 }
 
 /* ================= 模擬 ================= */
@@ -149,8 +163,8 @@ export class Sim {
     const t = this.held(id);
     if (i === 1) { if (!t) return false; this.throw(p, t, false); return true; }
     if (t) { if (t.kind === 'mud') this.throw(p, t, true); else { t.on = !t.on; this.ev('toggle', { id, tool: t.kind, on: t.on, x: p.x, y: p.y + 1, z: p.z }); } return true; }
-    const v = victim(S, p); if (v) { const g = this.held(v.id); this.give(g, p); v.lock = MAN.stealBack; v.lockBy = id; this.ev('steal', { id, from: v.id, tool: g.kind, x: v.x, y: 1, z: v.z }); return true; }
-    const g = nearest(S, p); if (!g) { this.ev('nothing', { id }); return false; }
+    const { v, g: loose } = target(S, p); if (v) { const g = this.held(v.id); this.give(g, p); v.lock = MAN.stealBack; v.lockBy = id; this.ev('steal', { id, from: v.id, tool: g.kind, x: v.x, y: 1, z: v.z }); return true; }
+    const g = loose; if (!g) { this.ev('nothing', { id }); return false; }
     const o = g.pile ? this.tool(this.tid(), 'mud', g) : g; if (g.pile) S.tools.push(o); this.give(o, p); this.ev('pick', { id, tool: o.kind, x: p.x, y: 1, z: p.z }); return true;
   }
   tid() { const S = this.s; do S.tid = S.tid % 250 + 10; while (S.tools.some(t => t.id === S.tid)); return S.tid; }
