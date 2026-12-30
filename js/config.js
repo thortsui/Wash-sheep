@@ -25,8 +25,9 @@ export const BLOCKS = [
   { x: -1.95, z: -6.55, hx: .72, hz: 1.35, h: 4.3, kind: 'gantry' }, { x: 1.95, z: -6.55, hx: .72, hz: 1.35, h: 4.3, kind: 'gantry' },   // 後牆的龍門洗車機，兩隻腳擋人
 ];
 
-/** 噴的東西畫多粗（半徑，公尺）：只影響畫面，判定看 TOOLS 的 fat。own＝自己噴的水（從背後看會變小，所以畫粗一點）、clear＝自己噴的時候準心附近要多透明 */
-export const SPRAY = { water: .32, own: .42, wind: .75, clear: .34 };
+/** 噴的東西畫多粗（半徑，公尺）：只影響畫面，判定看 TOOLS 的 fat。own＝自己噴的水（從背後看會變小，所以畫粗一點）、clear＝自己噴的時候準心附近要多透明、gun＝自己噴的水在槍口多粗、
+ *  tilt＝自己開著的時候槍口往畫面 [右, 下] 偏多少：水才會從右下斜斜衝向準心，不會正對著看成一圈（命中點不變） */
+export const SPRAY = { water: .32, own: .42, wind: .75, clear: .34, gun: .2, tilt: { water: [.55, .4], foam: [.45, .25], dryer: [.95, .3] } };
 export const MAN = {
   r: .34, h: 1.55, speed: 4.3, shoulder: .42, eye: 1.5, cam: 3.3, pitch: [-1.05, .95],
   reach: 2.9, steal: 3, stealBack: 1,        // 拿起、搶走的距離；剛被搶的人幾秒內不能搶回來

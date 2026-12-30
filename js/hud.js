@@ -17,13 +17,15 @@ export class Hud {
   }
   show(v) { $('hud').hidden = !v; if (!v) { this.queue.length = 0; $('card').hidden = $('say').hidden = $('over').hidden = true; this.sayT = this.cardT = 0; this.guide.hide(); } }
   /** 一句提示，2 秒多 */
-  say(t, s = 2.4) { const e = $('say'); set(e, 'textContent', t); e.hidden = false; this.sayT = s; }
+  /** need＝這句話講的是「現在要用哪一種」：步驟換了就馬上收掉，不會和「現在用：」矛盾 */
+  say(t, s = 2.4, need = null) { this.sayNeed = need; const e = $('say'); set(e, 'textContent', t); e.hidden = false; this.sayT = s; }
   /** 圖鑑登記卡 */
   register(kind, isNew, pic, n) { this.queue.push({ kind, isNew, pic, n }); }
   update(dt, S, me, view, nameOf, input) {
     this.t += dt; const p = S.ps.find(p => p.id === me), w = S.w, n = S.herd.filter(h => h.st !== H.FLEE).length;   // 正在跑出大門的不算，和規則一樣
     // 步驟
     const live = w && w.st !== W.DROP, done = w && [W.CHEER, W.MELT].includes(w.st), q = live ? stepOf(w) : { k: 0, p: 0 }; this.steps.forEach((e, i) => { const v = done || i < q.k ? 1 : live && i === q.k ? q.p : 0, c = done || i < q.k ? 'done' : live && i === q.k ? 'now' : ''; set(e, 'className', c); const t = v.toFixed(2); if (e.v !== t) { e.v = t; e.firstChild.style.setProperty('--k', t); } });
+    if (this.sayNeed && this.sayNeed !== (live && !done && !S.over ? needOf(w) : null)) { this.sayNeed = null; this.sayT = 0; $('say').hidden = true; }
     set($('need'), 'textContent', S.over ? '先把羊趕出大門' : done ? '洗好了！' : live ? `現在用：${TOOLS[needOf(w)].name}` : '下一隻髒羊快來了'); set($('count'), 'textContent', `店裡 ${n}／${HERD.max} 隻`); $('count').classList.toggle('full', n >= HERD.ok);
     const o = $('over'); o.hidden = !S.over; if (S.over) { set(o.children[0], 'textContent', '店裡擠爆了，把羊趕出大門！'); set(o.children[1], 'textContent', S.over === 1 ? '羊要把大家擠出去了' : `用水或風噴門口的羊，還要趕 ${Math.max(1, n - HERD.ok)} 隻`); }
     // 按鈕

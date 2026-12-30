@@ -67,7 +67,7 @@ function event(e) {
     case 'steal': snd.play('steal', v); if (e.from === me) { hud.say(`${nameOf(e.id)} 搶走了你的${TOOLS[e.tool].name}！`); navigator.vibrate?.(60); } else if (e.id === me) hud.say(`搶到${TOOLS[e.tool].name}了！`, 1.6); break;
     case 'throw': snd.play('throw', v); break; case 'splat': if (e.on === 'man' && e.id === me) { snd.play('mud_hit_face', 1); hud.say('被泥巴丟到了！沖水就乾淨', 2); navigator.vibrate?.(80); } else snd.play('mud_hit', v); break;
     case 'baa': snd.play(e.hi ? 'baa_mini' : 'baa' + (1 + Math.random() * 3 | 0), v * (e.soft ? .3 : .6)); break; case 'shake': snd.play('shake', v); break; case 'land': snd.play('hop', v); break; case 'bounce': case 'clank': snd.play('hop', v * .4, .7); break;
-    case 'wrong': if (e.id === me && performance.now() > wrongT) { wrongT = performance.now() + 1500; hud.say(`這個步驟沒有用，現在要用${TOOLS[e.need].name}`, 1.8); } break;
+    case 'wrong': if (e.id === me && performance.now() > wrongT) { wrongT = performance.now() + 1500; hud.say(`這個步驟沒有用，現在要用${TOOLS[e.need].name}`, 1.8, e.need); } break;
     case 'step': if (e.k < 4) hud.say(`第 ${e.k + 1} 步：${WASH.steps[e.k]}`, 1.8); snd.play('new_kind', .35, 1.3); break; case 'reveal': hud.say('咦？是假扮羊的人！', 2.6); break;
     case 'over': if (e.k === 0) { hud.say('店裡恢復了，繼續洗羊！', 3); snd.play('done', .6); } else { snd.play('baa2', 1, .8); if (e.k === 1) navigator.vibrate?.(120); } break;
   }

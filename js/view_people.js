@@ -73,6 +73,8 @@ export class Tools {
   }
   /** 現在畫多大（1＝模型原本大小） */
   size(t) { return this.m.get(t.id)?.s || 1; }
+  /** 畫面上槍口指的方向 */
+  dir(t) { return new T.Vector3(0, 0, 1).applyQuaternion(this.m.get(t.id).q); }
   /** 工具上緣的世界高度：標示放在這上面 */
   top(t) { const o = this.m.get(t.id), I = info('tool_' + t.kind); return (o ? o.g.position.y : t.y + .6) + (I?.max?.[1] ?? .35) * (o?.s || GEAR.world) + .12; }
   /** 噴嘴的世界位置 */
