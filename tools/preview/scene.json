@@ -1,0 +1,7 @@
+[["map_shop",0,0,0],["map_platform",0,0,0],["map_gantry",0,0,-6.6],["map_sign",0,5.6,8.5],["map_banner",0,4.7,-3.85],
+["map_couplet_right",4.95,2.3,8.42],["map_couplet_left",-4.95,2.3,8.42],["map_couplet_top",0,4.83,8.42],["map_couplet_left",4.2,2.6,-7.95],["map_couplet_right",-4.2,2.6,-7.95],
+["map_lantern",-7.5,4.7,4],["map_lantern",-2.5,4.7,4],["map_lantern",2.5,4.7,4],["map_lantern",7.5,4.7,4],["map_lantern_string",-6,4.85,0],["map_lantern_string",6,4.85,0],
+["map_firecracker",-4.15,3.7,8.8],["map_firecracker",4.15,3.7,8.8],["map_kumquat",-6.2,0,9.4],["map_kumquat",6.2,0,9.4],["map_red_envelope",-8.8,0,-6.6,35],["map_ingot",-7.7,0,-7],["map_willow",8.9,0,-6.8],
+["map_pineapple",-9.7,3.6,2.6,90],["map_pineapple",9.7,3.6,-2.6,-90],["map_fu",-9.9,4.4,0,90],["map_knot",9.9,4.4,0,-90],["map_selfwash",9.2,0,3.8,-90],["map_hosereel",-9,0,-3.6,90],["map_bucket",-6.7,0,-2.2],
+["washer_machine",-8.6,0,-1.4,90],["map_stand",-7.4,0,0.6,90],["map_stand",-7.4,0,2.6,90],["map_stand",7.4,0,0.6,-90],["map_stand",7.4,0,-2,-90],["tool_water",-7.4,1.1,0.6,90],["tool_water",-7.4,1.1,2.6,90],["tool_foam",7.4,1.1,0.6,-90],["tool_dryer",7.4,1.1,-2,-90],["mud_pile",7.6,0,5.6],
+["sheep",0,0.3,0,-35],["sheep",-5.6,0,4.6,120,"lion_costume"],["sheep_lite",5.4,0,-4.6,-60],["sheep_paper",5.4,0,3.4,-130],["fake_person",-5.4,0,-5],["player_mechanic",-2.9,0,3.8,150,"tool_water"],["player_cleaner",3.1,0,2.2,-120,"tool_foam"],["player_clerk",1.8,0,4.6,190,"tool_dryer"],["player_lion",-3.6,0,0.6,100,"tool_water"]]

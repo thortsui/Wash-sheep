@@ -1,0 +1,24 @@
+<!DOCTYPE html><meta charset="utf-8"><canvas id="o" width="1024" height="1024"></canvas>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.min.js","three/addons/":"../../vendor/three/addons/"}}</script>
+<script type="module">
+// 滿身泡泡的綿羊（用遊戲的 sheep 模型渲染）＋紅色過年底（向量畫）
+import*as T from'three';import{GLTFLoader}from'three/addons/loaders/GLTFLoader.js';import{DRACOLoader}from'three/addons/loaders/DRACOLoader.js';
+const L=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('../../vendor/three/draco/')),g=(await L.loadAsync('../../assets/models/sheep.glb')).scene;
+const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(1024,1024);const s=new T.Scene();s.add(new T.HemisphereLight(0xffffff,0xd8a8a0,2.1));const d=new T.DirectionalLight(0xffffff,2);d.position.set(-2,5,5);s.add(d);g.rotation.y=-.5;s.add(g);
+g.getObjectByName('neck').rotation.set(-.12,.32,0);g.getObjectByName('head').rotation.set(.02,.12,.1);
+g.updateMatrixWorld(true);
+// 泡沫：在羊毛表面撒白球
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,foam=new T.MeshStandardMaterial({color:0xffffff,roughness:.35,emissive:0x9fc4d8,emissiveIntensity:.28}),v=new T.Vector3(),sg=new T.SphereGeometry(1,28,20);
+g.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;if(o.material.name=='wool'){const n=o.geometry.attributes.position.count;for(let i=0;i<190;i++){o.getVertexPosition(Math.floor(rnd()*n),v);v.applyMatrix4(o.matrixWorld);if(v.y<1.0)continue;const m=new T.Mesh(sg,foam);m.position.copy(v);m.scale.setScalar(.06+rnd()*.12);s.add(m)}}});
+const cam=new T.PerspectiveCamera(26,1,.1,50);cam.position.set(0,1.75,7);cam.lookAt(.02,1.33,.2);R.render(s,cam);const sheep=R.domElement;
+const o=document.getElementById('o'),x=o.getContext('2d');
+const bub=(cx,cy,r)=>{const q=x.createRadialGradient(cx-r*.3,cy-r*.35,r*.1,cx,cy,r);q.addColorStop(0,'rgba(255,255,255,.25)');q.addColorStop(.72,'rgba(205,240,255,.22)');q.addColorStop(1,'rgba(255,255,255,.85)');x.fillStyle=q;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.fillStyle='rgba(255,255,255,.95)';x.beginPath();x.ellipse(cx-r*.38,cy-r*.42,r*.2,r*.12,-.7,0,7);x.fill()};
+window.draw=safe=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1024,1024);const bg=x.createRadialGradient(512,430,60,512,512,760);bg.addColorStop(0,'#f2503c');bg.addColorStop(.55,'#cf2a20');bg.addColorStop(1,'#9c1712');x.fillStyle=bg;x.fillRect(0,0,1024,1024);
+ if(safe){x.translate(512,512);x.scale(.8,.8);x.translate(-512,-512)}
+ // 金圈與兩側燈籠
+ x.strokeStyle='#f8c84a';x.lineWidth=16;x.beginPath();x.arc(512,512,452,0,7);x.stroke();x.lineWidth=5;x.beginPath();x.arc(512,512,426,0,7);x.stroke();
+ for(const cx of[215,809]){x.strokeStyle='#f8c84a';x.lineWidth=8;x.beginPath();x.moveTo(cx,150);x.lineTo(cx,240);x.stroke();const lg=x.createLinearGradient(cx-80,0,cx+80,0);lg.addColorStop(0,'#ff7a2e');lg.addColorStop(.5,'#ffb23e');lg.addColorStop(1,'#ff7a2e');x.fillStyle=lg;x.beginPath();x.ellipse(cx,305,84,68,0,0,7);x.fill();x.fillStyle='#f8d56a';x.fillRect(cx-36,230,72,17);x.fillRect(cx-36,363,72,17);x.lineWidth=7;x.beginPath();x.moveTo(cx,380);x.lineTo(cx,440);x.stroke()}
+ x.drawImage(sheep,20,40,984,984);
+ bub(170,640,62);bub(860,560,74);bub(800,845,50);bub(250,850,44);bub(120,500,30);bub(905,730,30);bub(640,150,40);bub(400,130,28)};
+draw(false);window.ready=1;
+</script>
