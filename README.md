@@ -23,6 +23,7 @@
 | 走路 | 左手搖桿 | WASD 或方向鍵 |
 | 轉視角 | 滑畫面 | 滑鼠（點一下畫面鎖定，Esc 放開） |
 | 拿起／搶走／打開／關掉 | 右下大按鈕 | 左鍵或 E |
+| 按洗羊台控制台 | 準心對準大按鈕，按右下大按鈕 | 準心對準，按左鍵或 E |
 | 丟 | 右下小按鈕 | 右鍵或 Q |
 
 ## 在本機打開
@@ -43,7 +44,7 @@ python -m http.server 8080
 | `js/config.js` | 所有可以調的數值，包含背景音樂檔名 |
 | `js/sim.js` | 規則，不碰畫面，可以用 node 測 |
 | `js/session.js`、`net.js`、`match.js` | 房間、連線、換房主、自由配對 |
-| `js/view*.js`、`map.js`、`fx.js` | 3D 畫面和特效 |
+| `js/view*.js`、`map.js`、`deck.js`、`fx.js` | 3D 畫面和特效（`deck.js`＝會動的洗羊台和控制台） |
 | `js/hud.js`、`guide.js`、`ui.js`、`dex.js`、`input.js`、`sound.js` | 遊戲畫面、選單、圖鑑、操作、聲音 |
 | `assets/`、`icons/`、`tools/` | 模型、聲音、圖示，和產生它們的腳本 |
 | `docs/遊戲規格.md` | 完整規則 |
@@ -52,10 +53,11 @@ python -m http.server 8080
 
 ```
 node tests/sim.mjs        # 規則
+node tests/deck.mjs       # 洗羊台：轉動、升降、控制台、甩飛
 node tests/net.mjs        # 連線（假網路）
 ```
 
-瀏覽器測試要先裝 playwright-core，並用 `PW=<資料夾>` 指到它：`tests/view_play.mjs`（單人完整流程）、`view_net.mjs`（真的 PeerJS）、`view_stuck.mjs`（搖桿卡住）、`view_text.mjs`（文字重疊）、`view_fx.mjs`（特效放大圖）、`view_scene.mjs`（各種羊、擠爆與恢復）、`view_misc.mjs`（缺素材、效能）、`view_find.mjs`（找工具的箭頭）。
+瀏覽器測試要先裝 playwright-core，並用 `PW=<資料夾>` 指到它：`tests/view_play.mjs`（單人完整流程）、`view_net.mjs`（真的 PeerJS）、`view_stuck.mjs`（搖桿卡住）、`view_text.mjs`（文字重疊）、`view_fx.mjs`（特效放大圖）、`view_scene.mjs`（各種羊、擠爆與恢復）、`view_misc.mjs`（缺素材、效能）、`view_find.mjs`（找工具的箭頭）、`view_deck.mjs`（控制台和洗羊台）。
 
 ## 修改紀錄（由 Claude 協助修改）
 
@@ -63,3 +65,4 @@ node tests/net.mjs        # 連線（假網路）
 - 2026-12-30（試玩後）：工具在場上放大到 2.2 倍、手上 1.4 倍，泥巴堆和泥巴球也變大；沒人拿的工具會飄浮、有彩色光圈和標示；新增箭頭指著現在該拿的工具，包含在別人手上和畫面外；拿起的範圍加大，選最接近準心的。連線版本改成 2，新舊版本不能一起玩，請大家重新整理。
 - 2026-12-30（特效加強）：水柱改成很粗的藍白漸層，加上水花、水圈、水窪；泡泡槍、吹風機和各種事件的特效都加強；水槍旁邊新增會動的大水泵和大水桶。已確認 https://thortsui.github.io/Wash-sheep/ 能開、是新版，線上三個分頁連線測試通過；還沒用真手機測。
 - 2026-12-30（自己噴水的樣子）：自己噴水時從背後看也是一條粗水柱，從右下的槍口衝向羊再炸開水花，不再像一圈水環；泡泡和風一起調整。步驟換掉時，舊的「現在要用…」提示會馬上收起來。已確認 https://thortsui.github.io/Wash-sheep/ 能開、是新版，線上三個分頁連線測試通過；還沒用真手機測。
+- 2026-12-31（洗羊台會動了）：洗羊台旁邊多了一座控制台，可以順時鐘、逆時鐘轉（慢、中、快三段）、停、上升、下降（三段高度），拿著工具也能按。用最快轉太久，羊會頭暈飛出去，再自己走回台上。連線版本改成 3，新舊版本不能一起玩，請大家重新整理。還沒用真手機測；本機測試結果見 `工作日誌/2026-12-31.md`。

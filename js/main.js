@@ -43,7 +43,7 @@ const act = {
 };
 const ui = new Ui(act); ui.mute(snd.isMuted());
 const input = new Input({ zone: $('zone'), stick: $('stick'), knob: $('knob'), look: $('look'), buttons: hud.btn, onLook(a, b) { yaw = Math.atan2(Math.sin(yaw + a), Math.cos(yaw + a)); pitch = Math.max(MAN.pitch[0], Math.min(MAN.pitch[1], pitch + b)); }, onPress(i) {
-  snd.unlock(); if (!playing()) return; const h = hud.hands; send(); if (i === 1 && h && !h.drop) return hud.say('手上沒有東西可以丟', 1.4); if (i === 0 && h && !h.ok) hud.say('走近一點，才拿得到東西', 1.6); s.press(i); navigator.vibrate?.(10);
+  snd.unlock(); if (!playing()) return; const h = hud.hands; send(); if (i === 1 && h && !h.drop) return hud.say('手上沒有東西可以丟', 1.4); if (i === 0 && h && !h.ok && h.a !== 'desk') hud.say('走近一點，才拿得到東西', 1.6); s.press(i); navigator.vibrate?.(10);
 }, onLock() { } });
 
 function make(name, offline, match) {
@@ -69,6 +69,10 @@ function event(e) {
     case 'baa': snd.play(e.hi ? 'baa_mini' : 'baa' + (1 + Math.random() * 3 | 0), v * (e.soft ? .3 : .6)); break; case 'shake': snd.play('shake', v); break; case 'land': snd.play('hop', v); break; case 'bounce': case 'clank': snd.play('hop', v * .4, .7); break;
     case 'wrong': if (e.id === me && performance.now() > wrongT) { wrongT = performance.now() + 1500; hud.say(`這個步驟沒有用，現在要用${TOOLS[e.need].name}`, 1.8, e.need); } break;
     case 'step': if (e.k < 4) hud.say(`第 ${e.k + 1} 步：${WASH.steps[e.k]}`, 1.8); snd.play('new_kind', .35, 1.3); break; case 'reveal': hud.say('咦？是假扮羊的人！', 2.6); break;
+    case 'desk': view.desk.hit(e.b); snd.play('tap', v); if (e.ok) snd.play(e.b === 1 || e.b === 4 ? 'switch_off' : 'switch_on', v, [.95, 1, .95 + Math.abs(e.spin) * .12, .9 + e.lift * .15, 1][e.b]); else if (e.id === me) hud.say(!frame?.w ? '等下一隻羊來再按' : ['已經最快了', '台子已經停了', '已經最快了', '已經最高了', '已經最低了'][e.b], 1.4); break;
+    case 'dizzy': hud.say('羊快被甩飛了！快按「停止」', 2); navigator.vibrate?.(60); break;
+    case 'fling': hud.say('羊被甩飛了！等牠走回台上', 3); snd.play('throw', 1, .7); snd.play(e.hi ? 'baa_mini' : 'baa2', 1, 1.25); navigator.vibrate?.(120); break;
+    case 'thud': snd.play('mud_hit', v, .7); snd.play('hop', v, .7); break; case 'back': hud.say('羊回來了，繼續洗！', 1.8); snd.play('hop', v); break;
     case 'over': if (e.k === 0) { hud.say('店裡恢復了，繼續洗羊！', 3); snd.play('done', .6); } else { snd.play('baa2', 1, .8); if (e.k === 1) navigator.vibrate?.(120); } break;
   }
 }

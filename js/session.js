@@ -6,7 +6,7 @@
 // - 快照就是完整狀態，每個人手上都有；人選照房主廣播的效能分數排，所以大家算出來一樣。
 // - 房號只是別名，新房主在背景接手；權杖由房間密碼 sid 算出，同房的人才能接手。
 import { VERSION, GAME, NET, AUTO, MATCH } from './config.js';
-import { Sim, DT, pack, unpack, packInput, unpackInput, walk, wrap, clamp } from './sim.js';
+import { Sim, DT, pack, unpack, packInput, unpackInput, walk, wrap, clamp, onPad, baseOf } from './sim.js';
 
 import { NetError, WHY, Bucket, Timeline, peerTransport, offlineTransport, wait, hex, newCode, okCode, okAddr, parse, b64, unb64, hash } from './net.js';
 import { Matching, tidy } from './match.js';
@@ -324,7 +324,7 @@ export class Session {
   pushInput(t) { if (this.ui || this.R.phase !== 'play' || t - (this.t.input || 0) < NET.input || !this.snap?.ps.some(a => a.id === this.me)) return; this.t.input = t; this.seq = this.seq + 1 & 65535; if (this.pred) { this.hist.push({ n: this.seq, x: this.pred.x, z: this.pred.z }); if (this.hist.length > 60) this.hist.shift(); } if (this.wire && this.wire.buffered() < 8192) this.raw(this.wire, packInput(this.seq, this.in.mx, this.in.mz, this.in.yaw, this.in.pitch), true); }
 
   /** 房主確認了第 ack 筆輸入時我在哪裡，和當時的預測比，差多少就慢慢修正 */
-  reckon(s) { const a = s.ps.find(a => a.id === this.me); if (!a || !this.pred) return; this.pred.vx = a.vx; this.pred.vz = a.vz; const i = this.hist.findIndex(h => h.n === a.ack); if (i < 0) return; const h = this.hist[i], ex = a.x - h.x, ez = a.z - h.z, k = Math.hypot(ex, ez) > 1.5 ? .8 : .25; this.hist.splice(0, i); this.pred.x += ex * k; this.pred.z += ez * k; for (const q of this.hist) { q.x += ex * k; q.z += ez * k; } }
+  reckon(s) { const a = s.ps.find(a => a.id === this.me); if (!a || !this.pred) return; this.pred.vx = a.vx; this.pred.vz = a.vz; if (onPad(this.pred.x, this.pred.z) && onPad(a.x, a.z) && Math.abs(a.y - this.pred.y) > .3) this.pred.y = a.y; const i = this.hist.findIndex(h => h.n === a.ack); if (i < 0) return; const h = this.hist[i], ex = a.x - h.x, ez = a.z - h.z, k = Math.hypot(ex, ez) > 1.5 ? .8 : .25; this.hist.splice(0, i); this.pred.x += ex * k; this.pred.z += ez * k; for (const q of this.hist) { q.x += ex * k; q.z += ez * k; } }
 
   /* ---------- 換房主 ---------- */
   holdMs() { return this.idle_() ? MATCH.hold : NET.hold; }
@@ -380,9 +380,9 @@ export class Session {
     this.run(); const R = this.R, dt = Math.min(.1, Math.max(0, (now - (this.fr ?? now)) / 1000)); this.fr = now; if (!R || R.phase !== 'play') return null; let s, a, k;
     if (this.isHost) { if (!this.sim) return null; s = this.sim.s; a = this.prev; k = this.hold ? 1 : Math.min(1, this.acc / DT); }
     else { const T = this.tl.at(clock()); if (!T) return null; if (T.b) { a = T.a; s = T.b; k = T.k; } else s = T.a; if (!this.ui) this.flushEvents(); }
-    const L = (n, q) => blend(a?.[n], s[n], k, q), out = { ...s, ps: L('ps', 1), tools: L('tools', 0), herd: L('herd', 0), w: s.w && blend(a?.w ? [a.w] : null, [s.w], k, 0)[0] }, me = out.ps.find(p => p.id === this.me);
+    const L = (n, q) => blend(a?.[n], s[n], k, q), out = { ...s, ps: L('ps', 1), tools: L('tools', 0), herd: L('herd', 0), w: s.w && blend(a?.w ? [a.w] : null, [s.w], k, 0)[0] }; if (a) { const f = (x, y) => x + (y - x) * k; out.pang = wrap(a.pang + wrap(s.pang - a.pang) * k); out.rise = f(a.rise, s.rise); if (out.w && a.w?.id === s.w.id) out.w.y = f(a.w.y + baseOf(a, a.w), s.w.y + baseOf(s, s.w)) - baseOf(out, out.w); /* 高度用離地板多高來補間，飛過台子邊緣才不會跳一下 */ } const me = out.ps.find(p => p.id === this.me);
     if (me) {
-      if (!this.isHost && this.st === 'guest' && !this.ui) { const P = this.pred ||= { id: this.me, x: me.x, y: me.y, z: me.z, vx: 0, vz: 0 }; walk(this.snap ? { ...this.snap, herd: out.herd, ps: out.ps } : out, P, this.in.mx, this.in.mz, dt); const real = this.snap?.ps.find(p => p.id === this.me); if (real && Math.hypot(real.x - P.x, real.z - P.z) > 3) { P.x = real.x; P.z = real.z; this.hist = []; } me.x = P.x; me.y = P.y; me.z = P.z; } else this.pred = null;
+      if (!this.isHost && this.st === 'guest' && !this.ui) { const P = this.pred ||= { id: this.me, x: me.x, y: me.y, z: me.z, vx: 0, vz: 0 }; walk(this.snap ? { ...this.snap, herd: out.herd, ps: out.ps, rise: out.rise, om: out.om } : out, P, this.in.mx, this.in.mz, dt); const real = this.snap?.ps.find(p => p.id === this.me); if (real && Math.hypot(real.x - P.x, real.z - P.z) > 3) { P.x = real.x; P.z = real.z; this.hist = []; } me.x = P.x; me.y = P.y; me.z = P.z; } else this.pred = null;
       me.mx = this.in.mx; me.mz = this.in.mz; me.yaw = this.in.yaw; me.pitch = this.in.pitch;
     }
     return out;
@@ -391,7 +391,7 @@ export class Session {
 Object.assign(Session.prototype, Matching);
 const slim = e => { const o = {}; for (const k in e) o[k] = typeof e[k] === 'number' ? Math.round(e[k] * 1000) / 1000 : e[k]; return o; };
 /** 房主補間用：上一步大家在哪裡 */
-const still = s => { const f = l => l.map(o => ({ id: o.id, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: o.pitch, by: o.by })); return { ps: f(s.ps), tools: f(s.tools), herd: f(s.herd), w: s.w && f([s.w])[0] }; };
+const still = s => { const f = l => l.map(o => ({ id: o.id, st: o.st, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: o.pitch, by: o.by })); return { ps: f(s.ps), tools: f(s.tools), herd: f(s.herd), w: s.w && f([s.w])[0], pang: s.pang, rise: s.rise }; };
 /** 位置、方向補間；跳太遠（回原位、換手）就直接到 */
 const blend = (A, B, k, man) => { const m = A && new Map(A.map(o => [o.id, o])); return B.map(o => { const p = m?.get(o.id), r = { ...o }; if (!p || (o.by !== undefined && p.by !== o.by) || Math.hypot(p.x - o.x, p.z - o.z) > 2.5) return r; r.x = p.x + (o.x - p.x) * k; r.z = p.z + (o.z - p.z) * k; if (o.y !== undefined && p.y !== undefined) r.y = p.y + (o.y - p.y) * k; r.yaw = wrap(p.yaw + wrap(o.yaw - p.yaw) * Math.min(1, k)); if (o.pitch !== undefined && p.pitch !== undefined) r.pitch = p.pitch + (o.pitch - p.pitch) * Math.min(1, k); return r; }); };
 /** 房主送來的房間資料，基本形狀要對 */

@@ -3,7 +3,8 @@ import * as T from 'three';
 import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import { get, info } from './assets.js';
 import { MAN, HOMES, GEAR } from './config.js';
-import { dirOf, ground, handOf } from './sim.js';
+import { dirOf, handOf } from './sim.js';
+import { floorAt } from './deck.js';
 import { DIRT } from './view_sheep.js';
 
 const { sin, cos, PI, abs, min, max, exp, hypot } = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), wrap = a => Math.atan2(sin(a), cos(a)), Q = new T.Quaternion(), V1 = new T.Vector3(), V2 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), M4 = new T.Matrix4();
@@ -59,7 +60,7 @@ export class Tools {
         if (!mud) g.position.addScaledVector(V1, -clamp(muzzleOf(t.kind)[2] * S + .12 - room(t), 0, .4));   // 貼近羊時把槍往回收，槍口才不會插進羊身體
         o.up = 0;
       } else {
-        const h = HOMES[t.id - 1], rack = h && hypot(t.x - h.x, t.z - h.z) < .1 && abs(t.y - h.y) < .15, G = ground(t.x, t.z), low = -o.low * GEAR.world * 1.12, rest = !mud && !t.on && !t.fly && (rack || t.y < G + .3), d = dirOf(t.yaw, t.pitch), bob = sin(clock * 2.6 + t.id * 2) * GEAR.bob; if (was || t.fly) o.up = min(o.up, .1);
+        const h = HOMES[t.id - 1], rack = h && hypot(t.x - h.x, t.z - h.z) < .1 && abs(t.y - h.y) < .15, G = floorAt(t.x, t.z), low = -o.low * GEAR.world * 1.12, rest = !mud && !t.on && !t.fly && (rack || t.y < G + .3), d = dirOf(t.yaw, t.pitch), bob = sin(clock * 2.6 + t.id * 2) * GEAR.bob; if (was || t.fly) o.up = min(o.up, .1);
         // 沒人拿：在架上或離地飄著，側面朝著看的人慢慢擺動，遠遠就看得出是哪一種。開著亂噴的保持真正的方向，只墊高不陷進地板
         const up = rest ? (rack ? 1.14 + low - t.y : max(low + .12, GEAR.float) - .14 - (t.y - G - .14)) + bob : mud ? 0 : t.y < G + low + .05 ? G + low + .05 - t.y : 0; o.up += (up - o.up) * (1 - exp(-(rest ? 9 : 20) * dt));
         if (rest) { const a = Math.atan2(eye.x - t.x, eye.z - t.z) + PI / 2 + sin(clock * .9 + t.id) * .4; V1.set(sin(a), .12, cos(a)).normalize(); } else V1.set(d.x, d.y, d.z);
@@ -91,7 +92,7 @@ class Hose {
     end = (this.e ||= new T.Vector3()).copy(end);   // 傳進來的是共用的暫存向量，下面會改到，先存一份
     this.t += dt; const P = this.p, O = this.o, n = SEG - 1, far = this.a.distanceTo(end), L = max(2.6, far * 1.12 + .5) / n; dt = min(dt, .033); if (P[n].distanceTo(end) > 4) for (let i = 0; i <= n; i++) { P[i].lerpVectors(this.a, end, i / n); O[i].copy(P[i]); }
     for (let i = 1; i < n; i++) { const v = P[i], o = O[i], x = (v.x - o.x) * .94, y = (v.y - o.y) * .94, z = (v.z - o.z) * .94; o.copy(v); v.x += x; v.y += y - 9.8 * dt * dt; v.z += z; if (on && wild) { const k = i / n, a = this.t * 17 - i * .8; v.x += sin(a) * .03 * k; v.z += cos(a * .9) * .03 * k; v.y += max(0, sin(a * .7 + 1)) * .03 * k; } }
-    for (let r = 0; r < 5; r++) { P[0].copy(this.a); P[n].copy(end); for (let i = 0; i < n; i++) { V1.subVectors(P[i + 1], P[i]); const d = V1.length() || .001, k = (d - L) / d * .5; if (i) P[i].addScaledVector(V1, k); if (i < n - 1) P[i + 1].addScaledVector(V1, -k); } for (let i = 1; i < n; i++) { const f = ground(P[i].x, P[i].z) + .035; if (P[i].y < f) { P[i].y = f; O[i].x += (P[i].x - O[i].x) * .5; O[i].z += (P[i].z - O[i].z) * .5; } } } P[0].copy(this.a); P[n].copy(end);
+    for (let r = 0; r < 5; r++) { P[0].copy(this.a); P[n].copy(end); for (let i = 0; i < n; i++) { V1.subVectors(P[i + 1], P[i]); const d = V1.length() || .001, k = (d - L) / d * .5; if (i) P[i].addScaledVector(V1, k); if (i < n - 1) P[i + 1].addScaledVector(V1, -k); } for (let i = 1; i < n; i++) { const f = floorAt(P[i].x, P[i].z) + .035; if (P[i].y < f) { P[i].y = f; O[i].x += (P[i].x - O[i].x) * .5; O[i].z += (P[i].z - O[i].z) * .5; } } } P[0].copy(this.a); P[n].copy(end);
     // 畫之前先把折角抹平，甩動時才像軟管
     const Q = this.q ||= P.map(() => new T.Vector3()); P.forEach((v, i) => Q[i].copy(v)); for (let r = 0; r < 3; r++) for (let i = 1; i < n; i++) Q[i].multiplyScalar(2).add(Q[i - 1]).add(Q[i + 1]).multiplyScalar(.25);
     const A = this.pos.array, N = this.nor.array, R = .036; for (let i = 0; i <= n; i++) { V1.subVectors(Q[min(n, i + 1)], Q[max(0, i - 1)]).normalize(); V2.set(-V1.z, 0, V1.x); if (V2.lengthSq() < .001) V2.set(1, 0, 0); V2.normalize(); const bx = V1.y * V2.z - V1.z * V2.y, by = V1.z * V2.x - V1.x * V2.z, bz = V1.x * V2.y - V1.y * V2.x; for (let k = 0; k < SIDE; k++) { const a = k / SIDE * 2 * PI, c = cos(a), s = sin(a), j = (i * SIDE + k) * 3, x = V2.x * c + bx * s, y = V2.y * c + by * s, z = V2.z * c + bz * s; N[j] = x; N[j + 1] = y; N[j + 2] = z; A[j] = Q[i].x + x * R; A[j + 1] = Q[i].y + y * R; A[j + 2] = Q[i].z + z * R; } } this.pos.needsUpdate = this.nor.needsUpdate = true;

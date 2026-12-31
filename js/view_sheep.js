@@ -4,7 +4,8 @@ import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { get } from './assets.js';
 import { ZONES, KINDS, K, HERD, PAD } from './config.js';
-import { W, H, lookOf, stepOf, ground } from './sim.js';
+import { W, H, lookOf, stepOf } from './sim.js';
+import { floorAt } from './deck.js';
 
 const { sin, cos, PI, abs, min, max, exp } = Math, N = ZONES.length, clamp = (v, a = 0, b = 1) => min(b, max(a, v));
 const V = ([x, y, z]) => `vec3(${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)})`, srgb = h => { const c = new T.Color(h); return V([c.r, c.g, c.b]); };
@@ -71,7 +72,7 @@ export class WashSheep {
   /** 吹風機吹到這一點：附近的羊毛會被吹得抖動 */
   gust(h) { this.group.updateMatrixWorld(); const p = this.pose.worldToLocal(new T.Vector3(h.x, h.y, h.z)); this.U.uGust.value.set(p.x, p.y, p.z, 1); }
   update(dt, w, fade = 1) {
-    this.U.uGust.value.w *= exp(-9 * dt); this.U.uT.value = this.t % 60; this.t += dt; const t = this.t, B = this.B, g = this.group, G = ground(w.x, w.z); g.position.set(w.x, G + w.y, w.z); g.rotation.y = w.yaw; if (w.bare && !this.bare) this.strip(); let dry = 0, any = 0;
+    this.U.uGust.value.w *= exp(-9 * dt); this.U.uT.value = this.t % 60; this.t += dt; const t = this.t, B = this.B, g = this.group, G = w.st >= W.FLY ? 0 : floorAt(w.x, w.z); g.position.set(w.x, G + w.y, w.z); g.rotation.y = w.yaw; if (w.bare && !this.bare) this.strip(); let dry = 0, any = 0;
     for (let i = 0; i < N; i++) { const l = lookOf(w.v[i]), k = 1 - exp(-10 * dt), q = this.mix[i]; let d = l.dirt, a = l.wet; if (this.kind === K.paper) { const p = stepOf(w).p; d = 1 - p; a = clamp(p * 4); } q.x += (d - q.x) * k; q.y += (l.foam - q.y) * k; q.z += (a - q.z) * k; dry += clamp(w.v[i] - 3) / N; any += q.y; }
     const cheer = w.st === W.CHEER ? clamp(w.stT * 2.4) : 0, full = this.kind === K.candy ? .52 : .13; this.puff += ((dry * full * (.55 + .45 * cheer)) + (cheer ? .05 * sin(w.stT * 16) * exp(-w.stT * 2.5) : 0) - this.puff) * (1 - exp(-8 * dt)); this.U.uPuff.value = this.puff; this.U.uShine.value = sin(t * 3);
     for (const m of this.mats) { m.opacity = fade; m.transparent = fade < .98; }
@@ -79,8 +80,11 @@ export class WashSheep {
     const P = this.pose; let roll = 0, sy = 1, sx = 1, look = sin(t * .9) * .28, nod = sin(t * 1.3) * .08, leg = 0; P.position.set(0, 0, 0); P.rotation.set(0, 0, 0);
     if (w.st === W.SHAKE) { const e = sin(clamp(w.stT / 1.2) * PI); roll = sin(w.stT * 42) * .16 * e; look = -roll * 2.4; } if (w.st === W.HOP) { sy = 1 + sin(clamp(w.stT / .5) * PI) * .08; } if (w.st === W.TURN) leg = sin(t * 14) * .35; if (w.st === W.RUN) leg = sin(t * 24) * .75; if (w.st === W.IDLE && w.stT < .35) sy = 1 - .16 * sin(w.stT / .35 * PI) * exp(-w.stT * 3); if (w.st === W.CHEER) { look = sin(t * 9) * .2; nod = -.18; }
     if (w.st === W.MELT) { const e = clamp(w.stT / 2), k = e * e * (3 - 2 * e); sy = 1 - k * .97; sx = 1 + k * .38; roll = sin(t * 7) * .05 * (1 - k); if (w.stT > 2.6) sx *= max(.001, 1 - (w.stT - 2.6) / .8); }
-    P.scale.set(this.s * sx, this.s * sy, this.s * sx); P.rotation.z = roll; const set = (n, a, v) => { if (B[n]) B[n].rotation[a] = v; };
-    if (this.bare) { P.rotation.y = sin(t * 1.4) * .12; P.position.y = w.st === W.CHEER ? 0 : abs(sin(t * 5)) * .015; } else { set('neck', 'y', look * .6); set('head', 'y', look * .6); set('neck', 'x', nod); set('tail_0', 'y', sin(t * 8) * .35); set('earL_0', 'z', sin(t * 2.3) * .12); set('earR_0', 'z', -sin(t * 2.3) * .12); set('frontUpperL', 'x', leg); set('backUpperR', 'x', leg); set('frontUpperR', 'x', -leg); set('backUpperL', 'x', -leg); }
+    // 快被甩飛時搖晃、撐開腿；飛出去翻滾；頭暈時東倒西歪；走回來腳步歪歪的
+    const hot = w.hot > PAD.warn - 1 ? clamp((w.hot - PAD.warn + 1) / 1.6) : 0, lean = w.st < W.FLY && w.om ? clamp((abs(w.om) - 1.2) / 3) : 0; if (hot || lean) { roll += sin(t * 21) * .15 * hot + sin(t * 8) * .035 * lean; look = sin(t * 17) * .4 * hot + look * (1 - hot); nod -= .2 * hot; leg = sin(t * 26) * .3 * hot; } let pitch = 0, up = 0;
+    if (w.st === W.FLY) { const k = clamp(w.stT / PAD.air); pitch = -k * PI * 2; up = 1.05 * this.s; leg = sin(t * 30) * .8; look = sin(t * 20) * .5; } if (w.st === W.DIZZY) { const e = 1 - .3 * clamp(w.stT / PAD.daze); roll = sin(t * 4.2) * .17 * e; look = sin(t * 5.1) * .7; nod = .15 + cos(t * 5.1) * .2; if (w.stT < .3) sy = 1 - .3 * sin(w.stT / .3 * PI); } if (w.st === W.BACK) { roll = sin(t * 5) * .12; leg = sin(t * 11) * .45; look = sin(t * 4) * .4; nod = .12; } if (w.st === W.JUMP) { sy = 1 + sin(clamp(w.stT / PAD.jump) * PI) * .1; leg = .5; }
+    P.scale.set(this.s * sx, this.s * sy, this.s * sx); P.rotation.z = roll; if (up) { P.rotation.x = pitch; P.position.y = up * (1 - cos(pitch)); P.position.z = -up * sin(pitch); } const set = (n, a, v) => { if (B[n]) B[n].rotation[a] = v; };
+    if (this.bare) { P.rotation.y = sin(t * 1.4) * .12; if (!up) P.position.y = w.st === W.CHEER ? 0 : abs(sin(t * 5)) * .015; } else { set('neck', 'y', look * .6); set('head', 'y', look * .6); set('neck', 'x', nod); set('tail_0', 'y', sin(t * 8) * .35); set('earL_0', 'z', sin(t * 2.3) * .12); set('earR_0', 'z', -sin(t * 2.3) * .12); set('frontUpperL', 'x', leg); set('backUpperR', 'x', leg); set('frontUpperR', 'x', -leg); set('backUpperL', 'x', -leg); }
     this.foam.visible = !this.bare && any > .02 && this.kind !== K.paper; if (this.foam.visible) { const c = this.c, E = c.elements; this.seat.forEach((s, j) => { const f = this.mix[s.i].y, r = s.r * f * (1.05 + .12 * sin(t * 2.2 + s.o)); c.makeScale(r, r, r); E[12] = s.p.x * (1 + this.puff); E[13] = s.p.y; E[14] = s.p.z; this.foam.setMatrixAt(j, c); }); this.foam.instanceMatrix.needsUpdate = true; }
   }
   dispose() { this.foam.dispose(); for (const m of this.mats) m.dispose(); }
@@ -121,7 +125,7 @@ export class Herd {
   update(dt, list, fade) {
     for (const b of this.all) b.begin(); const seen = new Set();
     for (const h of list) {
-      seen.add(h.id); let o = this.mem.get(h.id); if (!o) this.mem.set(h.id, o = { ph: h.id * 1.7, x: h.x, z: h.z, v: 0, a: 1, y: ground(h.x, h.z), yaw: h.yaw }); const d = Math.hypot(h.x - o.x, h.z - o.z) / max(dt, .001); o.x = h.x; o.z = h.z; o.v += (min(6, d) - o.v) * (1 - exp(-8 * dt)); o.ph += dt * (2 + o.v * 5.5); o.y += (ground(h.x, h.z) - o.y) * (1 - exp(-10 * dt)); const want = fade(h); o.a += (want - o.a) * (1 - exp(-14 * dt));
+      seen.add(h.id); let o = this.mem.get(h.id); if (!o) this.mem.set(h.id, o = { ph: h.id * 1.7, x: h.x, z: h.z, v: 0, a: 1, y: floorAt(h.x, h.z), yaw: h.yaw }); const d = Math.hypot(h.x - o.x, h.z - o.z) / max(dt, .001); o.x = h.x; o.z = h.z; o.v += (min(6, d) - o.v) * (1 - exp(-8 * dt)); o.ph += dt * (2 + o.v * 5.5); o.y += (floorAt(h.x, h.z) - o.y) * (1 - exp(-10 * dt)); const want = fade(h); o.a += (want - o.a) * (1 - exp(-14 * dt));
       const mini = h.kind === K.mini, man = h.kind === K.fake, s = mini ? .42 : 1, amp = clamp(o.v * .55, 0, .75), hop = abs(sin(o.ph)) * amp * (mini ? .1 : .07), breathe = 1 + sin(o.ph * .8) * .008; this.p.set(h.x, o.y + hop, h.z); this.e.set(0, h.yaw, sin(o.ph) * amp * .05 + (h.push > 0 && h.st !== H.FLEE ? sin(o.ph * 3) * .03 : 0)); this.q.setFromEuler(this.e); this.s.set(s, s * breathe, s); this.M.compose(this.p, this.q, this.s);
       const g = o.a < .97 ? 1 : 0, a = o.a; if (man) this.man[g].add(this.M, 10, h.mud, o.ph, amp * .6, a); else { this.sheep[g].add(this.M, h.kind, h.mud, o.ph, amp, a); if (h.kind === K.lion) this.lion[g].add(this.M, h.kind, h.mud, o.ph, 0, a); }
     }

@@ -1,9 +1,15 @@
 // 所有可調的數值都在這裡。距離公尺、時間秒（NET、MATCH 是毫秒）。規則說明見 docs/遊戲規格.md
-export const VERSION = '2';             // 連線版本：協定或規則改了就加一，兩邊不同會請玩家重新整理
+export const VERSION = '3';             // 連線版本：協定或規則改了就加一，兩邊不同會請玩家重新整理
 
 /** 店面：以原點為中心，洗羊台在正中間；大門在 +Z 那面牆，門外有一塊空地。尺寸要和 map_shop.glb 一致 */
 export const ROOM = { hx: 9.9, hz: 7.9, h: 5, wall: .5, gate: 3.75, gateH: 3.66, out: 8.4, ox: 9 };
-export const PAD = { hx: 2.3, hz: 2.3, h: .3 };
+/** 洗羊台：上面是會轉、會升降的圓盤。r＝半徑、h＝原本的檯面高度、rise＝三段高度各升多少、up＝升降速度、spin＝停、慢、中、快每秒轉幾弧度、acc＝加速、brake＝按停時多快停下來；
+ *  最快連續轉 warn 秒開始預警、fling 秒把羊甩飛；air＝飛多久、daze＝暈多久、back＝走回來的速度、lost＝走太久就直接跳回台上（保險） */
+export const PAD = { r: 2.45, h: .34, rise: [0, .5, 1], up: .7, spin: [0, .7, 1.7, 4.2], acc: 2.4, brake: 14, warn: 4, fling: 6, air: 1.25, daze: 2.4, back: 1.5, lost: 8, jump: .75, step: .3 };
+/** 洗羊台控制台：正面朝 +Z（操作的人看得到台上的羊）。at＝面板中心、tilt＝往後仰、reach＝離多近按得到、s＝整座放大幾倍（下面的尺寸都是放大前的）、r＝按鈕半徑；keys 的 x、y 是面板上的位置。順序就是編號，不要重排 */
+export const DESK = { x: -3.7, z: 3.5, s: 1.15, hx: 1.17, hz: .44, h: 1.7, y: 1.12, dz: .1, tilt: .6, reach: 2.7, r: .18, keys: [
+  { k: 'ccw', name: '逆時鐘', x: -.72, y: -.1, color: '#1e88ff' }, { k: 'stop', name: '停止', x: -.28, y: -.1, color: '#e8281c' }, { k: 'cw', name: '順時鐘', x: .16, y: -.1, color: '#16a860' },
+  { k: 'up', name: '上升', x: .64, y: .16, color: '#ff9a1f' }, { k: 'down', name: '下降', x: .64, y: -.25, color: '#8a55d8' }] };
 /** 工具和泥巴堆的位置（y 是放在架上的高度） */
 export const HOMES = [   // 每種只有 1 把（使用者決定）
   { kind: 'water', x: -8.9, y: 1.12, z: -2.6, yaw: Math.PI / 2 },
@@ -22,6 +28,7 @@ export const BLOCKS = [
   { x: MUDPILE.x, z: MUDPILE.z, hx: 1.05, hz: .85, h: .75, kind: 'mud', yaw: 0 },
   // 比較大的裝飾也擋人，才不會穿過去：[名稱, x, z, 半徑, 高]
   ...[['map_selfwash', -8.35, -7.1, .6, 2.6], ['map_hosereel', -9.3, -7.25, .62, .8], ['map_selfwash', 8.3, -7.2, .45, 2.6], ['map_kumquat', -9.35, 7.3, .4, 1.4], ['map_red_envelope', 9.3, 7.3, .42, .9], ['map_red_envelope', -9.35, 5.5, .42, .9], ['map_willow', 9.4, 2.6, .38, 1.4], ['map_willow', -9.4, 1.2, .38, 1.4], ['map_willow', -5.4, -7.4, .4, 1.4], ['map_kumquat', -5.6, 9.2, .4, 1.4], ['map_kumquat', 5.6, 9.2, .4, 1.4]].map(([name, x, z, r, h]) => ({ x, z, hx: r, hz: r, h, kind: 'deco', name, yaw: x < -8.5 ? Math.PI / 2 : x > 8.5 ? -Math.PI / 2 : 0 })),
+  { x: DESK.x, z: DESK.z, hx: DESK.hx, hz: DESK.hz, h: DESK.h, kind: 'desk', yaw: 0 },
   { x: -1.95, z: -6.55, hx: .72, hz: 1.35, h: 4.3, kind: 'gantry' }, { x: 1.95, z: -6.55, hx: .72, hz: 1.35, h: 4.3, kind: 'gantry' },   // 後牆的龍門洗車機，兩隻腳擋人
 ];
 

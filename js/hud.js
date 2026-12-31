@@ -1,6 +1,6 @@
 // 遊戲中的畫面：準心、步驟進度、兩顆按鈕、提示、名牌、圖鑑登記卡、泥巴遮住畫面。只讀狀態。
-import { WASH, TOOLS, HERD, KINDS, K } from './config.js';
-import { stepOf, needOf, handsOf, W, H } from './sim.js';
+import { WASH, TOOLS, HERD, KINDS, K, DESK, PAD } from './config.js';
+import { stepOf, needOf, handsOf, away, W, H } from './sim.js';
 import { I } from './icons.js';
 import { Guide } from './guide.js';
 const $ = i => document.getElementById(i), set = (e, k, v) => { if (e[k] !== v) e[k] = v; }, { sin, cos, PI, min, max } = Math, clamp = v => min(1, max(0, v));
@@ -26,11 +26,11 @@ export class Hud {
     // 步驟
     const live = w && w.st !== W.DROP, done = w && [W.CHEER, W.MELT].includes(w.st), q = live ? stepOf(w) : { k: 0, p: 0 }; this.steps.forEach((e, i) => { const v = done || i < q.k ? 1 : live && i === q.k ? q.p : 0, c = done || i < q.k ? 'done' : live && i === q.k ? 'now' : ''; set(e, 'className', c); const t = v.toFixed(2); if (e.v !== t) { e.v = t; e.firstChild.style.setProperty('--k', t); } });
     if (this.sayNeed && this.sayNeed !== (live && !done && !S.over ? needOf(w) : null)) { this.sayNeed = null; this.sayT = 0; $('say').hidden = true; }
-    set($('need'), 'textContent', S.over ? '先把羊趕出大門' : done ? '洗好了！' : live ? `現在用：${TOOLS[needOf(w)].name}` : '下一隻髒羊快來了'); set($('count'), 'textContent', `店裡 ${n}／${HERD.max} 隻`); $('count').classList.toggle('full', n >= HERD.ok);
+    set($('need'), 'textContent', S.over ? '先把羊趕出大門' : w && away(w) ? '羊頭暈了，等牠走回台上' : S.hot > PAD.warn ? '羊快飛出去了，按「停止」！' : done ? '洗好了！' : live ? `現在用：${TOOLS[needOf(w)].name}` : '下一隻髒羊快來了'); set($('count'), 'textContent', `店裡 ${n}／${HERD.max} 隻`); $('count').classList.toggle('full', n >= HERD.ok);
     const o = $('over'); o.hidden = !S.over; if (S.over) { set(o.children[0], 'textContent', '店裡擠爆了，把羊趕出大門！'); set(o.children[1], 'textContent', S.over === 1 ? '羊要把大家擠出去了' : `用水或風噴門口的羊，還要趕 ${Math.max(1, n - HERD.ok)} 隻`); }
     // 按鈕
-    if (p) { const h = handsOf(S, me), [a, b] = this.btn, mud = h.tool === 'mud', T = TOOLS[h.tool]; const txt = h.a === 'steal' ? '搶走' : h.a === 'pick' ? '拿起' : mud ? '用力丟' : h.on ? T.off : T.on, ic = h.a === 'steal' ? 'steal' : h.a === 'pick' ? (h.ok ? h.tool : 'hand') : h.tool; this.face(a, txt, ic); this.face(b, '丟', 'toss'); a.classList.toggle('dim', !h.ok); a.classList.toggle('live', h.a === 'use' && !!h.on); a.classList.toggle('steal', h.a === 'steal'); b.classList.toggle('dim', !h.drop); b.setAttribute('aria-disabled', !h.drop); a.setAttribute('aria-disabled', !h.ok); this.hands = h;
-      const A = view.aim, held = h.a === 'use' && !mud, on = A?.k === 'wash' && live && !done; const far = on && held && Math.hypot(A.x - p.x, A.z - p.z) > T.range; this.far = far && h.on ? (this.far || 0) + dt : 0; if (this.far > 1.2) { this.far = -2; this.say(`${T.name}噴不到，走近一點`, 1.6); } $('cross').className = h.a === 'steal' ? 'hit' : on && held && !far ? h.tool === needOf(w) ? 'hit' : 'bad' : '';
+    if (p) { const h = handsOf(S, me), [a, b] = this.btn, mud = h.tool === 'mud', T = TOOLS[h.tool]; const key = h.a === 'desk' && DESK.keys[h.b]; const txt = key ? key.name : h.a === 'steal' ? '搶走' : h.a === 'pick' ? '拿起' : mud ? '用力丟' : h.on ? T.off : T.on, ic = key ? key.k : h.a === 'steal' ? 'steal' : h.a === 'pick' ? (h.ok ? h.tool : 'hand') : h.tool; this.face(a, txt, ic); this.face(b, '丟', 'toss'); a.classList.toggle('dim', !h.ok); a.classList.toggle('live', h.a === 'use' && !!h.on); a.classList.toggle('steal', h.a === 'steal'); a.classList.toggle('desk', !!key); if (key) a.style.setProperty('--k', key.color); b.classList.toggle('dim', !h.drop); b.setAttribute('aria-disabled', !h.drop); a.setAttribute('aria-disabled', !h.ok); this.hands = h;
+      const A = view.aim, held = h.a === 'use' && !mud, on = A?.k === 'wash' && live && !done && !away(w); const far = on && held && Math.hypot(A.x - p.x, A.z - p.z) > T.range; this.far = far && h.on ? (this.far || 0) + dt : 0; if (this.far > 1.2) { this.far = -2; this.say(`${T.name}噴不到，走近一點`, 1.6); } $('cross').className = h.a === 'steal' || (key && h.ok) ? 'hit' : on && held && !far ? h.tool === needOf(w) ? 'hit' : 'bad' : '';
       this.splash(p); }
     document.body.classList.toggle('touch', input.touch);
     $('keys').hidden = !!(input.touch || input.locked || matchMedia('(pointer:coarse)').matches);
